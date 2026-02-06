@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "frieren_spells:block/researching_table_bottom",
+    "east": "frieren_spells:block/researching_table_side",
+    "north": "frieren_spells:block/researching_table_side",
+    "particle": "frieren_spells:block/researching_table_top",
+    "south": "frieren_spells:block/researching_table_side",
+    "up": "frieren_spells:block/researching_table_top",
+    "west": "frieren_spells:block/researching_table_side"
+  }
+}

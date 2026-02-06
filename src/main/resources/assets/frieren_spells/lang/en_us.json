@@ -1,0 +1,89 @@
+{
+  "item.frieren_spells.frieren_staff": "Frieren's Staff",
+  "item.frieren_spells.fern_staff": "Fern's Staff",
+  "item.frieren_spells.frieren_spawn_egg": "Frieren Spawn Egg",
+  "item.frieren_spells.fern_spawn_egg": "Fern Spawn Egg",
+  "item.frieren_spells.spellbook.zoltraak": "Spellbook of Zoltraak",
+  "item.frieren_spells.spellbook.volzanbel": "Spellbook of Volzanbel",
+  "item.frieren_spells.spellbook.juddrazilm": "Spellbook of Juddrazilm",
+  "item.frieren_spells.researching_table": "Researching Table",
+  "item.frieren_spells.scrap_of_wisdom": "Scrap of Wisdom",
+  "item.frieren_spells.page_of_wisdom": "Page of Wisdom",
+  "item.frieren_spells.tome_of_wisdom": "Tome of Wisdom",
+
+  "block.frieren_spells.researching_table": "Researching Table",
+
+  "entity.frieren_spells.frieren": "Frieren",
+  "entity.frieren_spells.fern": "Fern",
+
+  "itemGroup.frieren_spells": "Frieren Spells",
+
+  "spell.frieren_spells.none": "None",
+
+  "spell.frieren_spells.zoltraak.name": "Zoltraak",
+  "spell.frieren_spells.zoltraak.desc": "A spell of killing demons.",
+
+  "spell.frieren_spells.volzanbel.name": "Volzanbel",
+  "spell.frieren_spells.volzanbel.desc": "A spell of hellfire.",
+
+  "spell.frieren_spells.juddrazilm.name": "Juddrazilm",
+  "spell.frieren_spells.juddrazilm.desc": "A spell of destructive lightning.",
+
+  "spell.frieren_spells.reelseiden.name": "Reelseiden",
+  "spell.frieren_spells.reelseiden.desc": "A spell that can cut through pretty much anything.",
+
+  "attack_pattern.frieren_spells.single_shot": "Single Shot",
+  "attack_pattern.frieren_spells.multi_shot": "Multi Shot",
+  "attack_pattern.frieren_spells.burst_shot": "Burst Shot",
+  "attack_pattern.frieren_spells.all_range" : "All Range",
+  "attack_pattern.frieren_spells.special_attack": "Special Attack",
+  "attack_pattern.frieren_spells.rapid_shot": "Rapid Shot",
+  "attack_pattern.frieren_spells.curved_shot": "Curved Shot",
+  "attack_pattern.frieren_spells.long_range": "Long Range",
+  "attack_pattern.frieren_spells.homing": "Homing",
+  "attack_pattern.frieren_spells.high_power": "High Power",
+  "attack_pattern.frieren_spells.forward": "Forward",
+
+
+  "message.frieren_spells.no_mana_manipulation_talent": "You don't know any mana manipulations",
+  "message.frieren_spells.mana_manipulation_switched": "Mana Manipulation: %s",
+
+  "mana_manipulation.frieren_spells.detection": "Mana Detection",
+
+  "screen.frieren_spells.race_select": "Race Selector",
+
+  "screen.frieren_spells.info_main": "Main",
+  "screen.frieren_spells.info_main_player": "Player: %s",
+  "screen.frieren_spells.info_main_race": "Race: %s",
+  "screen.frieren_spells.info_main_level": "Mage Level: %s/%s",
+  "screen.frieren_spells.info_main_xp": "Exp to Next Level: %s",
+
+  "screen.frieren_spells.race_select.human": "Human",
+  "screen.frieren_spells.race_select.human.desc": "The race who lives today.",
+
+  "screen.frieren_spells.race_select.elf": "Elf",
+  "screen.frieren_spells.race_select.elf.desc": "The race skilled in magic.",
+
+  "screen.frieren_spells.race_select.demon": "Demon",
+  "screen.frieren_spells.race_select.demon.desc": "The monsters who speak human language.",
+
+  "screen.frieren_spells.player_overlay": "Mana: %s/%s",
+  "screen.frieren_spells.player_overlay_spell": "Spell: %s",
+  "screen.frieren_spells.player_overlay_attack_pattern": "Attack Pattern: %s",
+
+  "screen.frieren_spells.assign": "Assign",
+  "screen.frieren_spells.learned": "Learned",
+  "screen.frieren_spells.wheel": "Spell Wheel",
+
+  "screen.frieren_spells.no_manipulation": "No manipulation",
+
+  "key.categories.frieren_spells": "Frieren Spells",
+  "key.frieren_spells.open_info": "Open Spell Info",
+  "key.frieren_spells.cast_spell": "Cast Spell",
+  "key.frieren_spells.spell_wheel": "Open Spell Wheel",
+  "key.frieren_spells.attack_pattern": "Change Attack Pattern",
+  "key.frieren_spells.defensive_magic": "Deploy Defensive Magic",
+
+  "msg.frieren_spells.learn_spell": "You learned %s!",
+  "msg.frieren_spells.already_learned": "You already learned %s!"
+}

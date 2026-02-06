@@ -1,0 +1,43 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 1200,
+				"texture_height": 630,
+				"visible_bounds_width": 6,
+				"visible_bounds_height": 6,
+				"visible_bounds_offset": [0, 2, 0]
+			},
+			"bones": [
+				{
+					"name": "Root",
+					"pivot": [0.6, 21, -0.5],
+					"cubes": [
+						{
+							"origin": [-39.6, 0, -0.5],
+							"size": [80, 42, 0],
+							"uv": {
+								"north": {"uv": [0, 0], "uv_size": [1200, 630]},
+								"east": {"uv": [0, 0], "uv_size": [0, 0]},
+								"south": {"uv": [0, 0], "uv_size": [0, 0]},
+								"west": {"uv": [0, 0], "uv_size": [9, 0]},
+								"up": {"uv": [0, 0], "uv_size": [0, 0]},
+								"down": {"uv": [63, 0], "uv_size": [-63, 0]}
+							}
+						}
+					]
+				},
+				{
+					"name": "Center",
+					"parent": "Root",
+					"pivot": [0.6, 21, -0.5],
+					"locators": {
+						"Center": [0, 20.3, -0.5]
+					}
+				}
+			]
+		}
+	]
+}

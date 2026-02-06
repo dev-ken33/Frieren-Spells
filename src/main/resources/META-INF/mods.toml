@@ -1,0 +1,31 @@
+
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+[[mods]]
+modId="frieren_spells"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="https://x.com/ken3911_"
+authors="${mod_authors}"
+description='''${mod_description}'''
+[[dependencies.frieren_spells]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.frieren_spells]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+[[dependencies.frieren_spells]]
+modId="geckolib"
+mandatory=true
+versionRange="[4.7,)"
+[[dependencies.frieren_spells]]
+modId="playeranimator"
+mandatory=true
+versionRange="[1.0.0,)"

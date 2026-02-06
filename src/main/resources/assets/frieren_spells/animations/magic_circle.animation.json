@@ -1,0 +1,90 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"animation.magic_circle.spawn": {
+			"animation_length": 0.8,
+			"bones": {
+				"Root": {
+					"scale": {
+						"0.0": {
+							"vector": [0, 0, 0],
+							"easing": "linear"
+						},
+						"0.0417": {
+							"vector": [0.06, 0.06, 0.06],
+							"easing": "linear"
+						},
+						"0.125": {
+							"vector": [0.2, 0.2, 0.2],
+							"easing": "linear"
+						},
+						"0.2917": {
+							"vector": [0.8, 0.8, 0.8],
+							"easing": "linear"
+						},
+						"0.4167": {
+							"vector": [0.94, 0.94, 0.94],
+							"easing": "linear"
+						},
+						"0.5": {
+							"vector": [1, 1, 1],
+							"easing": "linear"
+						}
+					}
+				}
+			}
+		},
+		"animation.magic_circle.idle": {
+			"loop": true,
+			"animation_length": 20,
+			"bones": {
+				"Root": {
+					"rotation": {
+						"0.0": {
+							"vector": [0, 0, 0],
+							"easing": "linear"
+						},
+						"20.0": {
+							"vector": [0, 0, 360],
+							"easing": "linear"
+						}
+					}
+				}
+			}
+		},
+		"animation.magic_circle.despawn": {
+			"animation_length": 0.5,
+			"bones": {
+				"Root": {
+					"scale": {
+						"0.0": {
+							"vector": [1, 1, 1],
+							"easing": "linear"
+						},
+						"0.0417": {
+							"vector": [0.94, 0.94, 0.94],
+							"easing": "linear"
+						},
+						"0.0833": {
+							"vector": [0.8, 0.8, 0.8],
+							"easing": "linear"
+						},
+						"0.2083": {
+							"vector": [0.2, 0.2, 0.2],
+							"easing": "linear"
+						},
+						"0.2917": {
+							"vector": [0.06, 0.06, 0.06],
+							"easing": "linear"
+						},
+						"0.3333": {
+							"vector": [0, 0, 0],
+							"easing": "linear"
+						}
+					}
+				}
+			}
+		}
+	},
+	"geckolib_format_version": 2
+}

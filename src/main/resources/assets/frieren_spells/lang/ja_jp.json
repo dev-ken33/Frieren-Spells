@@ -1,0 +1,89 @@
+{
+  "item.frieren_spells.frieren_staff": "フリーレンの杖",
+  "item.frieren_spells.fern_staff": "フェルンの杖",
+  "item.frieren_spells.frieren_spawn_egg": "フリーレンのスポーンエッグ",
+  "item.frieren_spells.fern_spawn_egg": "フェルンのスポーンエッグ",
+  "item.frieren_spells.spellbook.zoltraak": "ゾルトラークの魔導書",
+  "item.frieren_spells.spellbook.volzanbel": "ヴォルザンベルの魔導書",
+  "item.frieren_spells.spellbook.juddrazilm": "ジュドラジルムの魔導書",
+  "item.frieren_spells.researching_table": "研究台",
+  "item.frieren_spells.scrap_of_wisdom": "知恵の断片",
+  "item.frieren_spells.page_of_wisdom": "知恵の頁",
+  "item.frieren_spells.tome_of_wisdom": "知恵の書",
+
+  "block.frieren_spells.researching_table" : "研究台",
+
+  "entity.frieren_spells.frieren": "フリーレン",
+  "entity.frieren_spells.fern": "フェルン",
+
+  "itemGroup.frieren_spells": "Frieren Spells",
+
+  "spell.frieren_spells.none": "なし",
+
+  "spell.frieren_spells.zoltraak.name": "ゾルトラーク",
+  "spell.frieren_spells.zoltraak.desc": "魔族を殺す魔法",
+
+  "spell.frieren_spells.volzanbel.name": "ヴォルザンベル",
+  "spell.frieren_spells.volzanbel.desc": "地獄の業火を放つ魔法",
+
+  "spell.frieren_spells.juddrazilm.name": "ジュドラジルム",
+  "spell.frieren_spells.juddrazilm.desc": "破滅の雷を放つ魔法",
+
+  "spell.frieren_spells.reelseiden.name": "レイルザイデン",
+  "spell.frieren_spells.reelseiden.desc": "大体なんでも切る魔法",
+
+  "attack_pattern.frieren_spells.single_shot": "単射",
+  "attack_pattern.frieren_spells.multi_shot": "複射",
+  "attack_pattern.frieren_spells.burst_shot": "連射",
+  "attack_pattern.frieren_spells.all_range": "全範囲",
+  "attack_pattern.frieren_spells.special_attack": "特殊攻撃",
+  "attack_pattern.frieren_spells.rapid_shot": "速射",
+  "attack_pattern.frieren_spells.curved_shot": "曲射",
+  "attack_pattern.frieren_spells.long_range": "長距離",
+  "attack_pattern.frieren_spells.homing": "追尾",
+  "attack_pattern.frieren_spells.high_power": "高火力",
+  "attack_pattern.frieren_spells.forward": "前方",
+
+  "message.frieren_spells.no_mana_manipulation_talent": "あなたは魔力操作を習得していないようだ",
+  "message.frieren_spells.mana_manipulation_switched": "魔力操作: %s",
+
+  "mana_manipulation.frieren_spells.detection": "魔力感知",
+
+  "screen.frieren_spells.race_select": "種族セレクター",
+
+  "screen.frieren_spells.info_main": "メイン",
+  "screen.frieren_spells.info_main_player": "プレイヤー: %s",
+  "screen.frieren_spells.info_main_race": "種族: %s",
+  "screen.frieren_spells.info_main_level": "レベル: %s/%s",
+  "screen.frieren_spells.info_main_xp": "次のレベルまで: %s",
+
+  "screen.frieren_spells.race_select.human": "人間",
+  "screen.frieren_spells.race_select.human.desc": "今を生きる種族",
+
+  "screen.frieren_spells.race_select.elf": "エルフ",
+  "screen.frieren_spells.race_select.elf.desc": "魔法に長けた種族",
+
+  "screen.frieren_spells.race_select.demon": "魔族",
+  "screen.frieren_spells.race_select.demon.desc": "言葉を話す魔物",
+
+  "screen.frieren_spells.player_overlay": "魔力: %s/%s",
+  "screen.frieren_spells.player_overlay_spell": "魔法: %s",
+  "screen.frieren_spells.player_overlay_attack_pattern": "攻撃パターン: %s",
+
+  "screen.frieren_spells.assign": "割り当て",
+  "screen.frieren_spells.learned": "習得済み",
+  "screen.frieren_spells.wheel": "魔法ホイール",
+
+  "screen.frieren_spells.no_manipulation": "魔力操作なし",
+
+
+  "key.categories.frieren_spells": "Frieren Spells",
+  "key.frieren_spells.open_info": "魔法情報を開く",
+  "key.frieren_spells.cast_spell": "魔法を発動する",
+  "key.frieren_spells.spell_wheel": "魔法ホイールを開く",
+  "key.frieren_spells.attack_pattern": "攻撃パターンを切り替え",
+  "key.frieren_spells.defensive_magic": "防御魔法を展開",
+
+  "msg.frieren_spells.learn_spell": "%sを習得しました！",
+  "msg.frieren_spells.already_learned": "%sは既に習得しています！"
+}
