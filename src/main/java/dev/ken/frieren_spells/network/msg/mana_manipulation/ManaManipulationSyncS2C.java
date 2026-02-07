@@ -16,7 +16,7 @@ public record ManaManipulationSyncS2C(boolean active, ResourceLocation manipulat
     public ManaManipulationSyncS2C(boolean active, AbstractManaManipulation manipulation) {
         this(active, manipulation != null ?
                 ManipulationRegistry.REGISTRY.get().getKey(manipulation) :
-                ResourceLocation.tryParse("empty"));
+                ResourceLocation.fromNamespaceAndPath("minecraft","empty"));
     }
 
     public static void encode(ManaManipulationSyncS2C msg, FriendlyByteBuf buf) {

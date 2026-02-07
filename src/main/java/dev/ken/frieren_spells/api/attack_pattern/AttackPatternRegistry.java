@@ -1,4 +1,4 @@
-package dev.ken.frieren_spells.api.spell.attack_pattern;
+package dev.ken.frieren_spells.api.attack_pattern;
 
 import dev.ken.frieren_spells.common.Main;
 import net.minecraft.core.Registry;

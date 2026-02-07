@@ -1,9 +1,9 @@
 package dev.ken.frieren_spells.api.spell;
 
-import dev.ken.frieren_spells.api.spell.attack_pattern.AbstractAttackPattern;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternRegistry;
-import dev.ken.frieren_spells.api.spell.attack_pattern.BaseAttackPattern;
-import dev.ken.frieren_spells.api.spell.attack_pattern.ModifiedAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.AbstractAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternRegistry;
+import dev.ken.frieren_spells.api.attack_pattern.BaseAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.ModifiedAttackPattern;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.util.AttackPatternUtils;
 import net.minecraft.resources.ResourceLocation;

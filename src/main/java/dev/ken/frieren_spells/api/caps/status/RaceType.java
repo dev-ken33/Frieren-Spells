@@ -1,4 +1,4 @@
-package dev.ken.frieren_spells.api.caps.race;
+package dev.ken.frieren_spells.api.caps.status;
 
 
 import net.minecraft.network.chat.Component;

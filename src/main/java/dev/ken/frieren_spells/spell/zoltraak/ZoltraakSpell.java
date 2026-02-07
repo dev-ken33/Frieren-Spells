@@ -1,8 +1,8 @@
 package dev.ken.frieren_spells.spell.zoltraak;
 
 import dev.ken.frieren_spells.api.spell.AbstractSpell;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AbstractAttackPattern;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternRegistry;
+import dev.ken.frieren_spells.api.attack_pattern.AbstractAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternRegistry;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.entity.ModEntities;
 import dev.ken.frieren_spells.entity.spells.magic_circle.MagicCircleEntity;

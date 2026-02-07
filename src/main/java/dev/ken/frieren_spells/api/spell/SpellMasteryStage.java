@@ -1,6 +1,6 @@
 package dev.ken.frieren_spells.api.spell;
 
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternRegistry;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternRegistry;
 
 import java.util.Set;
 

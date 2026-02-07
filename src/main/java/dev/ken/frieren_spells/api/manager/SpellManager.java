@@ -1,11 +1,11 @@
 package dev.ken.frieren_spells.api.manager;
 
-import dev.ken.frieren_spells.api.caps.mage_level.IMageLevelData;
+import dev.ken.frieren_spells.api.caps.status.IStatusData;
 import dev.ken.frieren_spells.api.spell.AbstractSpell;
-import dev.ken.frieren_spells.api.spell.ISpellData;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternData;
-import dev.ken.frieren_spells.api.spell.attack_pattern.BaseAttackPattern;
-import dev.ken.frieren_spells.api.spell.attack_pattern.ModifiedAttackPattern;
+import dev.ken.frieren_spells.api.caps.spell.ISpellData;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternData;
+import dev.ken.frieren_spells.api.attack_pattern.BaseAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.ModifiedAttackPattern;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
@@ -15,15 +15,14 @@ import java.util.List;
 
 public final class SpellManager {
 
-    private static final int MIN_MANA_COST = 1;
+    private static final float MIN_MANA_COST = 1.0f;
     private static final int MIN_CAST = 5;       // ticks
     private static final int MIN_COOLDOWN = 10;  // ticks
 
     private SpellManager() {}
 
-    /** 統合結果 */
     public record Result(
-            int manaCost,
+            float manaCost,
             int castTime,
             int cooldown,
             ResourceLocation spellId,
@@ -31,158 +30,131 @@ public final class SpellManager {
             List<ResourceLocation> modifierPatternIds
     ) {}
 
-    // =========================
-    // 統合計算（これだけ呼べばOK）
-    // =========================
     public static Result computeAll(
             AbstractSpell spell,
             Player player,
             ISpellData spellData,
-            IMageLevelData mageData
+            IStatusData statusData
     ) {
         ResourceLocation spellId = spell.getId();
-
-        // あなたの設計：masteryLevel を spellLevelとして使う（維持）
         int masteryLevel = spellData.getMasteryLevel(spellId);
 
         // 1) 元のSpell基準値
-        int baseManaRef = Math.max(1, spell.getManaCost(masteryLevel));
+        float baseManaRef = Math.max(1.0f, spell.getManaCost(masteryLevel));
         int baseCastRef = Math.max(1, spell.getCastTime());
         int baseCdRef   = Math.max(1, spell.getCooldown());
 
-        // 2) 熟練/魔法使いレベル補正（既存ロジック）
+        // 2) 熟練/ステータス補正
         float spellManaMul = getSpellManaMultiplier(masteryLevel);
-        float mageManaMul  = getMageManaMultiplier(mageData.getLevel());
+        float mageManaMul  = getMageManaMultiplier(statusData.getLevel());
+
+        // --- 種族補正 (RaceTypeの列挙型に応じてここで数値を決める) ---
+        float raceManaMul = 1.0f;
+        if (statusData.getRace() != null) {
+            switch (statusData.getRace()) {
+                case ELF:   raceManaMul = 0.8f; break; // エルフは20%効率化
+                case DEMON: raceManaMul = 1.2f; break; // 魔族は消費増
+                case HUMAN:
+                default:    raceManaMul = 1.0f; break;
+            }
+        }
 
         float spellCastMul = Math.max(0.6f, 1.0f - masteryLevel * 0.02f);
-        float mageCastMul  = Math.max(0.7f, 1.0f - mageData.getLevel() * 0.003f);
+        float mageCastMul  = Math.max(0.7f, 1.0f - statusData.getLevel() * 0.003f);
 
         float spellCdMul = Math.max(0.6f, 1.0f - masteryLevel * 0.025f);
-        float mageCdMul  = Math.max(0.7f, 1.0f - mageData.getLevel() * 0.0025f);
+        float mageCdMul  = Math.max(0.7f, 1.0f - statusData.getLevel() * 0.0025f);
 
-        float manaMul = spellManaMul * mageManaMul;
+        float manaMul = spellManaMul * mageManaMul * raceManaMul;
         float castMul = spellCastMul * mageCastMul;
         float cdMul   = spellCdMul * mageCdMul;
 
-        // 3) AttackPatternData（あれば優先）
+        // 3) AttackPattern計算
         AttackPatternData ap = spellData.getAttackPattern(spellId);
-
-        // ---- BaseAttackPattern を決定
         BaseAttackPattern basePattern = null;
         ResourceLocation basePatternId = null;
 
         if (ap != null && ap.getBasePatternId() != null) {
-            // ★ 新方式：IDで指定されているbaseを使う
             basePattern = findBaseById(spell, ap.getBasePatternId());
         } else {
-            // ★ 互換方式：indexで選んでいる（従来）
             int idx = spellData.getAttackPatternIndex(spellId);
             basePattern = findBaseByIndex(spell, idx);
         }
 
-        // ---- Baseの倍率反映
         if (basePattern != null) {
             basePatternId = basePattern.getId();
 
-            int manaByPattern = Math.max(1, basePattern.computeManaCost(spell, masteryLevel));
+            float manaByPattern = Math.max(1.0f, basePattern.computeManaCost(spell, masteryLevel));
             int castByPattern = Math.max(1, basePattern.computeCastTime(spell));
             int cdByPattern   = Math.max(1, basePattern.computeCooldown(spell));
 
-            // 「倍率」を合成（他倍率と掛けるため）
-            float patManaMul = manaByPattern / (float) baseManaRef;
-            float patCastMul = castByPattern / (float) baseCastRef;
-            float patCdMul   = cdByPattern   / (float) baseCdRef;
-
-            manaMul *= patManaMul;
-            castMul *= patCastMul;
-            cdMul   *= patCdMul;
+            manaMul *= (manaByPattern / baseManaRef);
+            castMul *= (castByPattern / (float) baseCastRef);
+            cdMul   *= (cdByPattern   / (float) baseCdRef);
         }
 
-        // ---- Modifier（apがあって、baseがmodifier許可のときだけ）
         List<ResourceLocation> modifierIds = new ArrayList<>();
         if (ap != null && basePattern != null && basePattern.allowModifiers()) {
             for (ResourceLocation mid : ap.getModifierPatternIds()) {
                 if (mid == null) continue;
-
                 ModifiedAttackPattern mod = findModifierById(spell, mid);
                 if (mod == null) continue;
 
                 modifierIds.add(mod.getId());
-
                 manaMul *= mod.getManaMul();
                 castMul *= mod.getCastTimeMul();
                 cdMul   *= mod.getCooldownMul();
             }
         }
 
-        // 4) 最終値
-        int mana = Math.max(MIN_MANA_COST, Math.round(baseManaRef * manaMul));
-        int cast = Math.max(MIN_CAST,      Math.round(baseCastRef * castMul));
-        int cd   = Math.max(MIN_COOLDOWN,  Math.round(baseCdRef   * cdMul));
+        // 4) 最終値計算
+        float finalMana = Math.max(MIN_MANA_COST, baseManaRef * manaMul);
+        int finalCast = Math.max(MIN_CAST, Math.round(baseCastRef * castMul));
+        int finalCd   = Math.max(MIN_COOLDOWN, Math.round(baseCdRef * cdMul));
 
-        return new Result(mana, cast, cd, spellId, basePatternId, modifierIds);
+        return new Result(finalMana, finalCast, finalCd, spellId, basePatternId, modifierIds);
     }
 
-    // =========================
-    // 互換API（既存呼び出しを壊さない）
-    // =========================
-    public static int calculateManaCost(AbstractSpell spell, Player player, ISpellData spellData, IMageLevelData mageData) {
-        return computeAll(spell, player, spellData, mageData).manaCost();
+    // --- 互換API ---
+    public static float calculateManaCost(AbstractSpell spell, Player player, ISpellData spellData, IStatusData statusData) {
+        return computeAll(spell, player, spellData, statusData).manaCost();
     }
 
-    public static int calculateCastTime(AbstractSpell spell, ISpellData spellData, IMageLevelData mageData) {
-        return computeAll(spell, null, spellData, mageData).castTime();
+    public static int calculateCastTime(AbstractSpell spell, ISpellData spellData, IStatusData statusData) {
+        return computeAll(spell, null, spellData, statusData).castTime();
     }
 
-    public static int calculateCooldown(AbstractSpell spell, ISpellData spellData, IMageLevelData mageData) {
-        return computeAll(spell, null, spellData, mageData).cooldown();
+    public static int calculateCooldown(AbstractSpell spell, ISpellData spellData, IStatusData statusData) {
+        return computeAll(spell, null, spellData, statusData).cooldown();
     }
 
-    // =========================
-    // 内部：Base検索（ID）
-    // =========================
+    // --- 内部検索メソッド群 ---
     private static BaseAttackPattern findBaseById(AbstractSpell spell, ResourceLocation id) {
         var basesRaw = spell.getBaseAttacks();
-        if (basesRaw == null || basesRaw.isEmpty()) return null;
-
+        if (basesRaw == null) return null;
         for (Object o : basesRaw) {
-            if (o instanceof BaseAttackPattern b && b.getId().equals(id)) {
-                return b;
-            }
+            if (o instanceof BaseAttackPattern b && b.getId().equals(id)) return b;
         }
         return null;
     }
 
-    // =========================
-    // 内部：Base検索（index互換）
-    // =========================
     private static BaseAttackPattern findBaseByIndex(AbstractSpell spell, int idx) {
         var basesRaw = spell.getBaseAttacks();
         if (basesRaw == null || basesRaw.isEmpty()) return null;
-
         int i = Mth.positiveModulo(idx, basesRaw.size());
         Object o = basesRaw.get(i);
         return (o instanceof BaseAttackPattern b) ? b : null;
     }
 
-    // =========================
-    // 内部：Modifier検索（ID）
-    // =========================
     private static ModifiedAttackPattern findModifierById(AbstractSpell spell, ResourceLocation id) {
         var modsRaw = spell.getModifiedAttacks();
-        if (modsRaw == null || modsRaw.isEmpty()) return null;
-
+        if (modsRaw == null) return null;
         for (Object o : modsRaw) {
-            if (o instanceof ModifiedAttackPattern m && m.getId().equals(id)) {
-                return m;
-            }
+            if (o instanceof ModifiedAttackPattern m && m.getId().equals(id)) return m;
         }
         return null;
     }
 
-    // =========================
-    // 既存倍率ロジック
-    // =========================
     private static float getSpellManaMultiplier(int masteryLevel) {
         return Math.max(0.5f, 1.0f - masteryLevel * 0.03f);
     }

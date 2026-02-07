@@ -1,6 +1,6 @@
-package dev.ken.frieren_spells.api.spell;
+package dev.ken.frieren_spells.api.caps.spell;
 
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternData;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternData;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;

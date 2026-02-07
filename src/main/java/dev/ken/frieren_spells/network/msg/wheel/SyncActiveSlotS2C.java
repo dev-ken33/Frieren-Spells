@@ -1,6 +1,6 @@
 package dev.ken.frieren_spells.network.msg.wheel;
 
-import dev.ken.frieren_spells.api.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.util.Mth;

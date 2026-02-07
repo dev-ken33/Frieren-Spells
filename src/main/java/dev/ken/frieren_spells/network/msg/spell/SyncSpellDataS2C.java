@@ -1,7 +1,7 @@
 // SyncSpellDataS2C.java
 package dev.ken.frieren_spells.network.msg.spell;
 
-import dev.ken.frieren_spells.api.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.client.gui.SpellAssignScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;

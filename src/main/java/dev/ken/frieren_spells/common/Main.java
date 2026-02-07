@@ -2,7 +2,7 @@ package dev.ken.frieren_spells.common;
 
 import dev.ken.frieren_spells.api.mana_manipulation.ManipulationRegistry;
 import dev.ken.frieren_spells.api.spell.SpellRegistry;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternRegistry;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternRegistry;
 import dev.ken.frieren_spells.block.ModBlocks;
 import dev.ken.frieren_spells.particle.ModParticles;
 import dev.ken.frieren_spells.entity.ModEntities;

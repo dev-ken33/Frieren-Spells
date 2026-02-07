@@ -1,6 +1,6 @@
 package dev.ken.frieren_spells.network.msg.spell;
 
-import dev.ken.frieren_spells.api.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.network.ModNet;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;

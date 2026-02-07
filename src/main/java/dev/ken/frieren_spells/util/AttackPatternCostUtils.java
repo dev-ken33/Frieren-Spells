@@ -1,8 +1,8 @@
 package dev.ken.frieren_spells.util;
 
+import dev.ken.frieren_spells.api.attack_pattern.*;
 import dev.ken.frieren_spells.api.spell.AbstractSpell;
-import dev.ken.frieren_spells.api.spell.SpellProvider;
-import dev.ken.frieren_spells.api.spell.attack_pattern.*;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 

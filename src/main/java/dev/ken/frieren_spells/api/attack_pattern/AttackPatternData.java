@@ -1,4 +1,4 @@
-package dev.ken.frieren_spells.api.spell.attack_pattern;
+package dev.ken.frieren_spells.api.attack_pattern;
 
 import net.minecraft.resources.ResourceLocation;
 

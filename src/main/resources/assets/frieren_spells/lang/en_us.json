@@ -67,9 +67,13 @@
   "screen.frieren_spells.race_select.demon": "Demon",
   "screen.frieren_spells.race_select.demon.desc": "The monsters who speak human language.",
 
-  "screen.frieren_spells.player_overlay": "Mana: %s/%s",
+  "screen.frieren_spells.player_overlay_mana": "Mana: %s / %s",
   "screen.frieren_spells.player_overlay_spell": "Spell: %s",
   "screen.frieren_spells.player_overlay_attack_pattern": "Attack Pattern: %s",
+
+  "screen.frieren_spells.player_overlay_casting": "Casting: %ss",
+  "screen.frieren_spells.player_overlay_cast": "Cast OK!",
+  "screen.frieren_spells.player_overlay_cooldown": "CT: %ss",
 
   "screen.frieren_spells.assign": "Assign",
   "screen.frieren_spells.learned": "Learned",

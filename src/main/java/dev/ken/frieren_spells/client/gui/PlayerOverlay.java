@@ -1,18 +1,15 @@
-// PlayerOverlay.java
 package dev.ken.frieren_spells.client.gui;
 
-import dev.ken.frieren_spells.api.caps.mana.ClientMana;
+import dev.ken.frieren_spells.api.caps.status.ClientStatus;
 import dev.ken.frieren_spells.api.caps.mana_manipulation.ClientManaManipulation;
 import dev.ken.frieren_spells.api.mana_manipulation.AbstractManaManipulation;
-import dev.ken.frieren_spells.api.spell.AbstractSpell;
-import dev.ken.frieren_spells.api.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.api.spell.SpellRegistry;
-import dev.ken.frieren_spells.api.spell.attack_pattern.BaseAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.BaseAttackPattern;
 import dev.ken.frieren_spells.api.spell.client.ClientAttackPatternState;
 import dev.ken.frieren_spells.api.spell.client.ClientSpellState;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.util.ModColors;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -27,11 +24,9 @@ import net.minecraftforge.fml.common.Mod;
 public class PlayerOverlay {
 
     private static final ResourceLocation SHEET = Main.id("textures/gui/mana/mana_overlay.png");
-
     private static final int FRAME_W = 16;
     private static final int FRAME_H = 48;
     private static final int FRAMES  = 50;
-
     private static final int TEX_W = FRAME_W * FRAMES;
     private static final int TEX_H = FRAME_H;
 
@@ -42,140 +37,103 @@ public class PlayerOverlay {
 
         int w = event.getWindow().getGuiScaledWidth();
         int h = event.getWindow().getGuiScaledHeight();
-
         int x = 20;
         int y = h - 50;
 
         GuiGraphics g = event.getGuiGraphics();
 
-        // ---- Mana bar ----
-        float ratio = ClientMana.ratio();
+        // ---- 1. マナバー (ClientStatusから取得) ----
+        float ratio = ClientStatus.manaRatio();
         int idx = Mth.clamp(Math.round((FRAMES - 1) * ratio), 0, FRAMES - 1);
-        int u = idx * FRAME_W;
-        g.blit(SHEET, x, y, u, 0, FRAME_W, FRAME_H, TEX_W, TEX_H);
+        g.blit(SHEET, x, y, idx * FRAME_W, 0, FRAME_W, FRAME_H, TEX_W, TEX_H);
 
-        // ---- Mana value ----
-        int mana = ClientMana.mana();
-        int max  = ClientMana.max();
-
+        // ---- 2. マナ数値表示 ----
         g.drawString(mc.font,
-                // "100 / 100" のように整数で表示
-                Component.literal(mana + " / " + max),
-                x + 18, y + 12,
-                ModColors.COMMON, true
-        );
+                Component.translatable("screen.frieren_spells.player_overlay_mana", (int)ClientStatus.mana(), (int)ClientStatus.maxMana()),
+                x + 18, y + 2, ModColors.COMMON, true);
 
-        // ---- Selected spell + Attack Pattern ----
-        var player = mc.player;
-        player.getCapability(SpellProvider.CAP).ifPresent(cap -> {
-            int curSlot = cap.getCurrentSlot();
-            ResourceLocation spellId = cap.getSelectedSpell(curSlot);
-            if (spellId == null) return;
+        // ---- 3. 魔法 & 攻撃パターン (魔力操作に合わせて「なし」を常時表示) ----
+        mc.player.getCapability(SpellProvider.CAP).ifPresent(cap -> {
+            ResourceLocation spellId = cap.getSelectedSpell(cap.getCurrentSlot());
 
-            // Spell name
-            var name = getSpellName(spellId);
-            g.drawString(mc.font,
-                    Component.translatable("screen.frieren_spells.player_overlay_spell", name),
-                    x + 18, y + 22,
-                    ModColors.COMMON, true
-            );
+            if (spellId != null) {
+                // 魔法名表示
+                g.drawString(mc.font,
+                        Component.translatable("screen.frieren_spells.player_overlay_spell", getSpellName(spellId)),
+                        x + 18, y + 12, ModColors.COMMON, true);
 
-            // Attack pattern (client state)
-            var spell = SpellRegistry.get(spellId);
-            if (spell == null) return;
+                var spell = SpellRegistry.get(spellId);
+                if (spell != null) {
+                    var bases = spell.getBaseAttacks();
+                    if (bases != null && !bases.isEmpty()) {
+                        int patIdx = Mth.positiveModulo(ClientAttackPatternState.get(spellId), bases.size());
+                        var ap = bases.get(patIdx);
 
+                        int masteryLevel = cap.getMasteryLevel(spellId);
+                        int manaCost = 0;
+                        if (ap instanceof BaseAttackPattern basePat) {
+                            manaCost = Math.round(basePat.computeManaCost(spell, masteryLevel));
+                        }
 
-            var bases = spell.getBaseAttacks();
-            if (bases == null || bases.isEmpty()) return;
+                        // 攻撃パターン表示
+                        g.drawString(mc.font,
+                                Component.translatable("screen.frieren_spells.player_overlay_attack_pattern", ap.getDisplayName().getString())
+                                        .append(" (" + manaCost + ")"),
+                                x + 18, y + 22, ModColors.COMMON, true);
+                    }
+                }
+            } else {
+                // 魔法未選択時のグレー表示
+                g.drawString(mc.font,
+                        Component.translatable("screen.frieren_spells.player_overlay_spell",
+                                Component.translatable("spell.frieren_spells.none")),
+                        x + 18, y + 12, 0xAAAAAA, true);
 
-            int patIdx = Mth.positiveModulo(
-                    ClientAttackPatternState.get(spellId),
-                    bases.size()
-            );
-
-            var base = bases.get(patIdx);
-            if (base == null) return;
-
-            var ap = bases.get(patIdx);
-            if (ap == null) return;
-
-            // パターン名
-            Component patName = ap.getDisplayName();
-
-            // パターンによるマナコスト（BaseAttackPattern のときだけ出す）
-            int masteryLevel = cap.getMasteryLevel(spellId); // あなたの設計：mastery=spellLevel扱い
-            Integer patternMana = null;
-            if (ap instanceof BaseAttackPattern basePat) {
-                patternMana = basePat.computeManaCost(spell, masteryLevel);
+                g.drawString(mc.font,
+                        Component.translatable("screen.frieren_spells.player_overlay_attack_pattern", "-"),
+                        x + 18, y + 22, 0xAAAAAA, true);
             }
-
-            int manaCost = (patternMana != null) ? patternMana : -1;
-            Component text= Component.translatable("screen.frieren_spells.player_overlay_attack_pattern", patName.getString()).append("("+manaCost+")");
-
-
-            g.drawString(mc.font,
-                    text,
-                    x + 18, y + 32,
-                    ModColors.COMMON, true
-            );
         });
 
-        // ---- Casting / Ready ----
-        int castRemain = ClientSpellState.castRemain();
-        int castTotal  = ClientSpellState.castTotal();
-        if (castTotal > 0) {
-            if (castRemain > 0) {
-                float sec = castRemain / 20.0f;
-                var text = Component.literal(String.format("詠唱: %.2fs", sec));
-                int tx = (w - mc.font.width(text)) / 2;
-                g.drawString(mc.font, text, tx, y, ModColors.COMMON, true);
-            } else {
-                var text = Component.literal("詠唱OK!");
-                int tx = (w - mc.font.width(text)) / 2;
-                g.drawString(mc.font, text, tx, y, ModColors.COMMON, true);
-            }
-        }
-
-        // ---- Cooldown (right-bottom) ----
-        int cdRemain = ClientSpellState.cooldownRemain();
-        int cdTotal  = ClientSpellState.cooldownTotal();
-        if (cdTotal > 0 && cdRemain > 0) {
-            float sec = cdRemain / 20.0f;
-            var text = Component.literal(String.format("CT: %.2fs", sec));
-            int cx = w - mc.font.width(text) - 12;
-            int cy = h - 18;
-            g.drawString(mc.font, text, cx, cy, ModColors.COMMON, true);
-        }
-
+        // ---- 4. 魔力操作 (常に表示) ----
         AbstractManaManipulation currentMode = ClientManaManipulation.get();
         boolean isActive = ClientManaManipulation.isActive();
 
-        int color = isActive ? ModColors.COMMON : 0xAAAAAA;
-        Component manipText;
+        Component manipText = (currentMode != null)
+                ? Component.literal(isActive ? "● " : "○ ")
+                .append(Component.translatable(currentMode.getName()))
+                .append(isActive ? " [ON]" : " [OFF]")
+                : Component.translatable("screen.frieren_spells.no_manipulation").withStyle(net.minecraft.ChatFormatting.GRAY);
 
-        if (currentMode != null) {
-            // 才能がある場合
-            String statusPrefix = isActive ? "● " : "○ ";
-            manipText = Component.literal(statusPrefix)
-                    .append(Component.translatable(currentMode.getName()))
-                    .append(isActive ? " [ON]" : " [OFF]");
-        } else {
-            // 才能がない（まだ一度も棒で覚醒していない等）場合
-            manipText = Component.translatable("screen.frieren_spells.no_manipulation")
-                    .withStyle(net.minecraft.ChatFormatting.GRAY);
+        g.drawString(mc.font, manipText, x + 18, y + 32, isActive ? ModColors.COMMON : 0xAAAAAA, true);
+
+        // ---- 5. 詠唱バー (中央) ----
+        int castRemain = ClientSpellState.castRemain();
+        int castTotal  = ClientSpellState.castTotal();
+        if (castTotal > 0) {
+            Component castText;
+            if (castRemain > 0) {
+                String timeStr = String.format("%.1f", castRemain / 20.0f);
+                castText = Component.translatable("screen.frieren_spells.player_overlay_casting", timeStr);
+            } else {
+                castText = Component.translatable("screen.frieren_spells.player_overlay_cast")
+                        .withStyle(net.minecraft.ChatFormatting.GREEN)
+                        .withStyle(net.minecraft.ChatFormatting.BOLD);
+            }
+            g.drawString(mc.font, castText, (w - mc.font.width(castText)) / 2, y, ModColors.COMMON, true);
         }
 
-        g.drawString(mc.font,
-                manipText,
-                x + 18, y + 42, // 位置を固定
-                color, true
-        );
+        // ---- 6. クールダウン (右下) ----
+        int cdRemain = ClientSpellState.cooldownRemain();
+        if (cdRemain > 0) {
+            String cdStr = String.format("%.1f", cdRemain / 20.0f);
+            Component cdText = Component.translatable("screen.frieren_spells.player_overlay_cooldown", cdStr);
+            g.drawString(mc.font, cdText, w - mc.font.width(cdText) - 12, h - 18, ModColors.COMMON, true);
+        }
     }
 
     private static Component getSpellName(ResourceLocation id) {
-        if (id == null) return Component.translatable("spell.frieren_spells.none");
         var spell = SpellRegistry.get(id);
-        if (spell != null) return Component.translatable(spell.getSpellNameKey());
-        return Component.translatable("spell." + id.getNamespace() + "." + id.getPath() + ".name");
+        return spell != null ? Component.translatable(spell.getSpellNameKey()) : Component.literal(id.getPath());
     }
 }

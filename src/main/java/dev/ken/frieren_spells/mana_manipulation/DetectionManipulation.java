@@ -1,6 +1,5 @@
 package dev.ken.frieren_spells.mana_manipulation;
 
-import dev.ken.frieren_spells.api.caps.race.RaceProvider;
 import dev.ken.frieren_spells.api.mana_manipulation.AbstractManaManipulation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;

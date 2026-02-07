@@ -1,7 +1,7 @@
 package dev.ken.frieren_spells.item;
 
 import dev.ken.frieren_spells.api.spell.AbstractSpell;
-import dev.ken.frieren_spells.api.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.api.spell.SpellRegistry;
 import dev.ken.frieren_spells.common.Main;
 import net.minecraft.ChatFormatting;

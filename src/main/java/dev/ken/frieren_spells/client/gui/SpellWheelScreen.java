@@ -1,7 +1,7 @@
 package dev.ken.frieren_spells.client.gui;
 
-import dev.ken.frieren_spells.api.spell.ISpellData;
-import dev.ken.frieren_spells.api.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.spell.ISpellData;
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.client.key.ModKeys;
 import dev.ken.frieren_spells.network.ModNet;
 import dev.ken.frieren_spells.network.msg.wheel.SelectActiveSpellC2S;

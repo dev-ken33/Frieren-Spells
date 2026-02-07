@@ -1,6 +1,6 @@
 package dev.ken.frieren_spells.api.entity;
 
-import dev.ken.frieren_spells.api.caps.mana.ManaProvider;
+import dev.ken.frieren_spells.api.caps.status.StatusProvider; // 統合版をインポート
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -23,7 +23,6 @@ public abstract class AbstractMageEntity extends PathfinderMob implements IMageE
         this.isCasting = false;
     }
 
-    // ★ FrierenEntity のエラーを直すための static メソッド
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0)
@@ -36,9 +35,9 @@ public abstract class AbstractMageEntity extends PathfinderMob implements IMageE
         super.tick();
 
         if (!this.level().isClientSide) {
-            this.getCapability(ManaProvider.CAP).ifPresent(mana -> {
-                // 自動回復の実行
-                mana.regenOnce();
+            // StatusProvider を使用するように変更
+            this.getCapability(StatusProvider.CAP).ifPresent(status -> {
+                status.regenOnce();
             });
         }
 
@@ -51,17 +50,17 @@ public abstract class AbstractMageEntity extends PathfinderMob implements IMageE
 
     @Override
     public Float getMana() {
-        return this.getCapability(ManaProvider.CAP).map(m -> (float)m.getMana()).orElse(0.0F);
+        return this.getCapability(StatusProvider.CAP).map(m -> m.getMana()).orElse(0.0F);
     }
 
     @Override
     public void setMana(float mana) {
-        this.getCapability(ManaProvider.CAP).ifPresent(m -> m.setMana((int)mana));
+        this.getCapability(StatusProvider.CAP).ifPresent(m -> m.setMana(mana));
     }
 
     @Override
     public Float getMaxMana() {
-        return this.getCapability(ManaProvider.CAP).map(m -> (float)m.getMaxMana()).orElse(100.0F);
+        return this.getCapability(StatusProvider.CAP).map(m -> m.getMaxMana()).orElse(100.0F);
     }
 
     @Override

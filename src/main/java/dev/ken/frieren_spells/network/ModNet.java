@@ -3,15 +3,13 @@ package dev.ken.frieren_spells.network;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.network.msg.attack_pattern.ChangeAttackPatternC2S;
 import dev.ken.frieren_spells.network.msg.attack_pattern.SyncAttackPatternIndexS2C;
-import dev.ken.frieren_spells.network.msg.mage_level.SyncMageLevelS2C;
-import dev.ken.frieren_spells.network.msg.mana.SyncEntityManaS2C;
-import dev.ken.frieren_spells.network.msg.mana.SyncManaS2C;
 import dev.ken.frieren_spells.network.msg.mana_manipulation.ManaManipulationSyncC2S;
 import dev.ken.frieren_spells.network.msg.mana_manipulation.ManaManipulationSyncS2C;
 import dev.ken.frieren_spells.network.msg.race.ChooseRaceC2S;
 import dev.ken.frieren_spells.network.msg.race.OpenRaceSelectorS2C;
-import dev.ken.frieren_spells.network.msg.race.SyncRaceS2C;
 import dev.ken.frieren_spells.network.msg.spell.*;
+import dev.ken.frieren_spells.network.msg.status.SyncStatusS2C;
+import dev.ken.frieren_spells.network.msg.status.UpdateStatusC2S;
 import dev.ken.frieren_spells.network.msg.wheel.SelectActiveSpellC2S;
 import dev.ken.frieren_spells.network.msg.wheel.SyncActiveSlotS2C;
 import net.minecraftforge.network.NetworkDirection;
@@ -38,21 +36,6 @@ public class ModNet {
                 .encoder(ChooseRaceC2S::encode)
                 .decoder(ChooseRaceC2S::decode)
                 .consumerMainThread(ChooseRaceC2S::handle)
-                .add();
-        CHANNEL.messageBuilder(SyncRaceS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(SyncRaceS2C::encode)
-                .decoder(SyncRaceS2C::decode)
-                .consumerMainThread(SyncRaceS2C::handle)
-                .add();
-        CHANNEL.messageBuilder(SyncManaS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(SyncManaS2C::encode)
-                .decoder(SyncManaS2C::decode)
-                .consumerMainThread(SyncManaS2C::handle)
-                .add();
-        CHANNEL.messageBuilder(SyncMageLevelS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(SyncMageLevelS2C::encode)
-                .decoder(SyncMageLevelS2C::decode)
-                .consumerMainThread(SyncMageLevelS2C::handle)
                 .add();
         CHANNEL.messageBuilder(SelectActiveSpellC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SelectActiveSpellC2S::encode)
@@ -134,11 +117,17 @@ public class ModNet {
                 .decoder(ManaManipulationSyncS2C::decode)
                 .consumerMainThread(ManaManipulationSyncS2C::handle)
                 .add();
-        CHANNEL.messageBuilder(SyncEntityManaS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder(SyncEntityManaS2C::encode)
-                .decoder(SyncEntityManaS2C::decode)
-                .consumerMainThread(SyncEntityManaS2C::handle)
+        CHANNEL.messageBuilder(SyncStatusS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SyncStatusS2C::encode)
+                .decoder(SyncStatusS2C::decode)
+                .consumerMainThread(SyncStatusS2C::handle)
                 .add();
+        CHANNEL.messageBuilder(UpdateStatusC2S.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(UpdateStatusC2S::encode)
+                .decoder(UpdateStatusC2S::decode)
+                .consumerMainThread(UpdateStatusC2S::handle)
+                .add();
+
 
 
     }

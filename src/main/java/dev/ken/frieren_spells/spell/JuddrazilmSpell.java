@@ -1,9 +1,9 @@
 package dev.ken.frieren_spells.spell;
 
 import dev.ken.frieren_spells.api.spell.AbstractSpell;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AbstractAttackPattern;
-import dev.ken.frieren_spells.api.spell.attack_pattern.AttackPatternRegistry;
-import dev.ken.frieren_spells.api.spell.attack_pattern.BaseAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.AbstractAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternRegistry;
+import dev.ken.frieren_spells.api.attack_pattern.BaseAttackPattern;
 import dev.ken.frieren_spells.common.Main;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
