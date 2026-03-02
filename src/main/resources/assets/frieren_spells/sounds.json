@@ -1,0 +1,9 @@
+{
+  "zoltraak": {
+    "category": "player",
+    "subtitle": "subtitles.frieren_spells.zoltaak",
+    "sounds": [
+      "frieren_spells:spell/zoltraak"
+    ]
+  }
+}

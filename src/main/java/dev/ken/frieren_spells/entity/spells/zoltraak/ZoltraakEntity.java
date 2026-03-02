@@ -2,7 +2,7 @@ package dev.ken.frieren_spells.entity.spells.zoltraak;
 
 import dev.ken.frieren_spells.entity.ModEntities;
 import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicEntity;
-import dev.ken.frieren_spells.util.ParticleUtils;
+import dev.ken.frieren_spells.util.ParticleUtil;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -235,24 +235,24 @@ public class ZoltraakEntity extends Projectile {
         Vec3 p = from;
         for (int i = 0; i < n; i++) {
             float pulse = 0.85f + 0.25f * Mth.sin((tickCount + i) * 0.35f);
-            ParticleUtils.sendToAll(sl, ParticleTypes.END_ROD, p, 1, 0, 0, 0, 0);
+            ParticleUtil.sendToAll(sl, ParticleTypes.END_ROD, p, 1, 0, 0, 0, 0);
             Vec3 offset = side.scale(0.12 * pulse);
-            ParticleUtils.sendToAll(sl, ParticleTypes.END_ROD, p.add(offset), 1, 0, 0, 0, 0);
-            ParticleUtils.sendToAll(sl, ParticleTypes.END_ROD, p.subtract(offset), 1, 0, 0, 0, 0);
+            ParticleUtil.sendToAll(sl, ParticleTypes.END_ROD, p.add(offset), 1, 0, 0, 0, 0);
+            ParticleUtil.sendToAll(sl, ParticleTypes.END_ROD, p.subtract(offset), 1, 0, 0, 0, 0);
 
             if ((i & 1) == 0) {
-                ParticleUtils.sendToAll(sl, WHITE_GLOW, p, 1, 0.02, 0.02, 0.02, 0);
+                ParticleUtil.sendToAll(sl, WHITE_GLOW, p, 1, 0.02, 0.02, 0.02, 0);
                 double r = 0.28 + 0.22 * pulse;
                 for (int k = 0; k < 3; k++) {
                     double ang = (tickCount * 0.35 + i * 0.90) + k * 2.10;
                     Vec3 rp = p.add(side.scale(Math.cos(ang) * r).add(up.scale(Math.sin(ang) * r)));
-                    ParticleUtils.sendToAll(sl, PURPLE_HAZE_SMALL, rp, 1, 0.06, 0.06, 0.06, 0);
+                    ParticleUtil.sendToAll(sl, PURPLE_HAZE_SMALL, rp, 1, 0.06, 0.06, 0.06, 0);
                 }
             }
             for (int ring = 0; ring < 5; ring++) {
                 double radius = (0.36 + ring * 0.10) * pulse;
                 double ang = (tickCount * 0.6 + i * 0.9 + ring * Math.PI * 0.66);
-                ParticleUtils.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, p.add(side.scale(Math.cos(ang) * radius).add(up.scale(Math.sin(ang) * radius))), 1, 0, 0, 0, 0);
+                ParticleUtil.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, p.add(side.scale(Math.cos(ang) * radius).add(up.scale(Math.sin(ang) * radius))), 1, 0, 0, 0, 0);
             }
             p = p.add(inc);
         }
@@ -272,9 +272,9 @@ public class ZoltraakEntity extends Projectile {
     private void smallImpact(Vec3 pos) {
         if (!(level() instanceof ServerLevel sl)) return;
 
-        ParticleUtils.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
-        ParticleUtils.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, pos, 25, 0.3, 0.3, 0.3, 0.1);
-        ParticleUtils.sendToAll(sl, ParticleTypes.EXPLOSION, pos, 1, 0, 0, 0, 0); // 爆発エフェクト追加
+        ParticleUtil.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
+        ParticleUtil.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, pos, 25, 0.3, 0.3, 0.3, 0.1);
+        ParticleUtil.sendToAll(sl, ParticleTypes.EXPLOSION, pos, 1, 0, 0, 0, 0); // 爆発エフェクト追加
 
         Entity owner = getOwner();
         if (owner instanceof LivingEntity living && living.distanceToSqr(pos) < 9.0) { // 判定距離を少し広げた(半径3ブロック)
@@ -295,13 +295,13 @@ public class ZoltraakEntity extends Projectile {
 
     private void barrierBlockEffect(Vec3 pos) {
         if (!(level() instanceof ServerLevel sl)) return;
-        ParticleUtils.sendToAll(sl, ParticleTypes.FIREWORK, pos, 12, 0.25, 0.25, 0.25, 0.02);
+        ParticleUtil.sendToAll(sl, ParticleTypes.FIREWORK, pos, 12, 0.25, 0.25, 0.25, 0.02);
     }
 
     private void barrierBreakEffect(Vec3 pos) {
         if (!(level() instanceof ServerLevel sl)) return;
-        ParticleUtils.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
-        ParticleUtils.sendToAll(sl, ParticleTypes.FIREWORK, pos, 24, 0.35, 0.35, 0.35, 0.05);
+        ParticleUtil.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
+        ParticleUtil.sendToAll(sl, ParticleTypes.FIREWORK, pos, 24, 0.35, 0.35, 0.35, 0.05);
     }
 
     private void startPostHit(boolean defended) {

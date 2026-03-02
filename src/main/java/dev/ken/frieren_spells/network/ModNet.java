@@ -3,8 +3,11 @@ package dev.ken.frieren_spells.network;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.network.msg.attack_pattern.ChangeAttackPatternC2S;
 import dev.ken.frieren_spells.network.msg.attack_pattern.SyncAttackPatternIndexS2C;
-import dev.ken.frieren_spells.network.msg.mana_manipulation.ManaManipulationSyncC2S;
+import dev.ken.frieren_spells.network.msg.job.ChooseJobC2S;
+import dev.ken.frieren_spells.network.msg.job.OpenJobSelectorS2C;
+import dev.ken.frieren_spells.network.msg.mana_manipulation.ManaManipulationSwitchC2S;
 import dev.ken.frieren_spells.network.msg.mana_manipulation.ManaManipulationSyncS2C;
+import dev.ken.frieren_spells.network.msg.mana_manipulation.ManaManipulationToggleC2S;
 import dev.ken.frieren_spells.network.msg.race.ChooseRaceC2S;
 import dev.ken.frieren_spells.network.msg.race.OpenRaceSelectorS2C;
 import dev.ken.frieren_spells.network.msg.spell.*;
@@ -62,10 +65,10 @@ public class ModNet {
                 .decoder(RequestSpellDataC2S::decode)
                 .consumerMainThread(RequestSpellDataC2S::handle)
                 .add();
-        CHANNEL.messageBuilder(CastDefensiveMagicC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(CastDefensiveMagicC2S::encode)
-                .decoder(CastDefensiveMagicC2S::decode)
-                .consumerMainThread(CastDefensiveMagicC2S::handle)
+        CHANNEL.messageBuilder(CastSupportMagicC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(CastSupportMagicC2S::encode)
+                .decoder(CastSupportMagicC2S::decode)
+                .consumerMainThread(CastSupportMagicC2S::handle)
                 .add();
         CHANNEL.messageBuilder(SyncSpellStateS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncSpellStateS2C::encode)
@@ -99,6 +102,18 @@ public class ModNet {
                 .decoder(SyncAttackPatternIndexS2C::decode)
                 .consumerMainThread(SyncAttackPatternIndexS2C::handle)
                 .add();
+        CHANNEL.messageBuilder(
+                        SupportSpellStateC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SupportSpellStateC2S::encode)
+                .decoder(SupportSpellStateC2S::decode)
+                .consumerMainThread(SupportSpellStateC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(
+                        SyncActiveSpellsS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(SyncActiveSpellsS2C::encode)
+                .decoder(SyncActiveSpellsS2C::decode)
+                .consumerMainThread(SyncActiveSpellsS2C::handle)
+                .add();
         CHANNEL.registerMessage(id++,
                 SyncBurstStateS2C.class,
                 SyncBurstStateS2C::encode,
@@ -106,10 +121,15 @@ public class ModNet {
                 SyncBurstStateS2C::handle
         );
         CHANNEL.messageBuilder(
-                        ManaManipulationSyncC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(ManaManipulationSyncC2S::encode)
-                .decoder(ManaManipulationSyncC2S::decode)
-                .consumerMainThread(ManaManipulationSyncC2S::handle)
+                        ManaManipulationToggleC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ManaManipulationToggleC2S::encode)
+                .decoder(ManaManipulationToggleC2S::decode)
+                .consumerMainThread(ManaManipulationToggleC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(ManaManipulationSwitchC2S.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ManaManipulationSwitchC2S::encode)
+                .decoder(ManaManipulationSwitchC2S::decode)
+                .consumerMainThread(ManaManipulationSwitchC2S::handle)
                 .add();
         CHANNEL.messageBuilder(
                         ManaManipulationSyncS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
@@ -126,6 +146,16 @@ public class ModNet {
                 .encoder(UpdateStatusC2S::encode)
                 .decoder(UpdateStatusC2S::decode)
                 .consumerMainThread(UpdateStatusC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(ChooseJobC2S.class,id++,NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ChooseJobC2S::encode)
+                .decoder(ChooseJobC2S::decode)
+                .consumerMainThread(ChooseJobC2S::handle)
+                .add();
+        CHANNEL.messageBuilder(OpenJobSelectorS2C.class,id++,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenJobSelectorS2C::encode)
+                .decoder(OpenJobSelectorS2C::decode)
+                .consumerMainThread(OpenJobSelectorS2C::handle)
                 .add();
 
 

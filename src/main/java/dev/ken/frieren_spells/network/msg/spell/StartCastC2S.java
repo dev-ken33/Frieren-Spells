@@ -4,13 +4,14 @@ import dev.ken.frieren_spells.api.caps.status.IStatusData;
 import dev.ken.frieren_spells.api.caps.status.StatusProvider;
 import dev.ken.frieren_spells.api.manager.SpellCastController;
 import dev.ken.frieren_spells.api.manager.SpellCastController.CastFailReason;
-import dev.ken.frieren_spells.api.spell.AbstractSpell;
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import dev.ken.frieren_spells.api.caps.spell.ISpellData;
 import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
+import dev.ken.frieren_spells.api.spell.AbstractSpell;
 import dev.ken.frieren_spells.api.spell.SpellRegistry;
 import dev.ken.frieren_spells.event.SpellTickHandler;
 import dev.ken.frieren_spells.item.staff.MageStaff;
-import dev.ken.frieren_spells.util.CapUtils;
+import dev.ken.frieren_spells.util.CapUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -36,25 +37,23 @@ public record StartCastC2S() {
             // 1. 杖の所持チェック
             InteractionHand staffHand = findStaffHand(sp);
             if (staffHand == null) {
-                sp.displayClientMessage(Component.literal("杖が必要だ…"), true);
+                sp.displayClientMessage(Component.translatable("msg.frieren_spells.no_staffs"), true);
                 return;
             }
 
             // 2. 身体ステータス(Status)と魔法スロット(Spell)を別々に取得
-            ISpellData spellData = CapUtils.getOrNull(sp, SpellProvider.CAP);
-            IStatusData statusData = CapUtils.getOrNull(sp, StatusProvider.CAP);
-
-            if (spellData == null || statusData == null) return;
+            ISpellData spellData = CapUtil.getOrNull(sp, SpellProvider.CAP);
+            IStatusData statusData = CapUtil.getOrNull(sp, StatusProvider.CAP);
 
             // 3. 選択中の魔法を特定
             int slot = spellData.getCurrentSlot();
             ResourceLocation spellId = spellData.getSelectedSpell(slot);
             if (spellId == null) {
-                sp.displayClientMessage(Component.literal("魔法が割り当てられていない…"), true);
+                sp.displayClientMessage(Component.translatable("msg.frieren_spells.no_assigned"), true);
                 return;
             }
 
-            AbstractSpell spell = SpellRegistry.get(spellId);
+            AbstractSpell spell = SpellRegistry.get(spellId); // ※環境によって取得メソッドが違う場合は合わせる
             if (spell == null) return;
 
             // 4. 詠唱開始判定（統合されたStatusを渡す）
@@ -69,9 +68,9 @@ public record StartCastC2S() {
             // 5. 結果に応じたフィードバック
             switch (result) {
                 case NONE -> sp.swing(staffHand, true);
-                case NOT_ENOUGH_MANA -> sp.displayClientMessage(Component.literal("魔力切れだ…"), true);
-                case COOLDOWN -> sp.displayClientMessage(Component.literal("まだ再使用できない…"), true);
-                case ALREADY_CASTING -> sp.displayClientMessage(Component.literal("詠唱中だ…"), true);
+                case NOT_ENOUGH_MANA -> sp.displayClientMessage(Component.translatable("msg.frieren_spells.no_mana"), true);
+                case COOLDOWN -> sp.displayClientMessage(Component.translatable("msg.frieren_spells.on_cooldown"), true);
+                case ALREADY_CASTING -> sp.displayClientMessage(Component.translatable("msg.frieren_spells.already_casting"), true);
             }
         });
 

@@ -6,7 +6,9 @@ import net.minecraft.network.chat.Component;
 public enum RaceType {
     HUMAN(0,"screen.frieren_spells.race_select.human"),
     ELF(1,"screen.frieren_spells.race_select.elf"),
-    DEMON(2,"screen.frieren_spells.race_select.demon");
+    DEMON(2,"screen.frieren_spells.race_select.demon"),
+    DWARF(3,"screen.frieren_spells.race_select.dwarf"),
+    NONE(4,"screen.frieren_spells.race_select.none");
 
     private final int id;
     private final String path;

@@ -14,9 +14,23 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class StatusData implements IStatusData {
-    // --- 種族設定 ---
+    // --- 種族・職業・天賦スキル設定 ---
     private boolean chosen = false;
     private RaceType race = RaceType.HUMAN;
+    private JobType jobClass = JobType.NONE;
+    private InnateSkillType innateSkill = InnateSkillType.NONE;
+
+    // --- 種族 Implementations ---
+    @Override public boolean hasChosen() { return chosen; }
+    @Override public void setChosen(boolean chosen) { this.chosen = chosen; }
+    @Override public RaceType getRace() { return race; }
+    @Override public void setRace(RaceType race) { this.race = race; }
+
+    // --- 職業と天賦スキル Implementations ---
+    @Override public JobType getJobClass() { return jobClass; }
+    @Override public void setJobClass(JobType jobClass) { this.jobClass = jobClass; }
+    @Override public InnateSkillType getInnateSkill() { return innateSkill; }
+    @Override public void setInnateSkill(InnateSkillType skill) { this.innateSkill = skill; }
 
     // --- レベル設定 (MageLevelDataの移植) ---
     private static final int MIN_LEVEL = 1;
@@ -25,29 +39,42 @@ public class StatusData implements IStatusData {
     private int maxLevel = MAX_LEVEL;
     private int exp = 0;
 
+    //ポイント
+    private int statusPoints = 0; // SP
+    private int abilityPoints = 0; // AP
+
     // --- 戦闘ステータス ---
-    private float magicAttack = 0.0f;
-    private float magicDefense = 0.0f;
+    private static final float MIN_MAGIC_ATTACK = 1.0f;
+    private static final float MIN_MAGIC_DEFENCE = 1.0f;
+    private float magicAttack = MIN_MAGIC_ATTACK;
+    private float magicDefense = MIN_MAGIC_DEFENCE;
 
     // --- 魔力設定 ---
-    private float mana = 0.0f;
-    private float maxMana = 100.0f;
-    private float regenPerTick = 0.05f;
+    private static final float MIN_MANA = 100.0f;
+    private static final float MIN_REGEN = 0.05f;
+    private float mana = 0;
+    private float maxMana = MIN_MANA;
+    private float regenPerTick = MIN_REGEN;
+
+    private float stamina = 100.0f;
+    private float maxStamina = 100.0f;
 
     // --- 熟練度 & 探知 ---
-    private final Map<ResourceLocation, Float> spellMasteries = new HashMap<>();
+    private final Map<ResourceLocation, Integer> ProficienciesMap = new HashMap<>();
     private boolean detected = false;
-
-    // --- Race Implementations ---
-    @Override public boolean hasChosen() { return chosen; }
-    @Override public void setChosen(boolean chosen) { this.chosen = chosen; }
-    @Override public RaceType getRace() { return race; }
-    @Override public void setRace(RaceType race) { this.race = race; }
 
     // --- Mage Level Implementations ---
     @Override public int getLevel() { return level; }
     @Override public int getMaxLevel() { return maxLevel; }
     @Override public int getExp() { return exp; }
+
+    @Override public int getStatusPoints() { return statusPoints; }
+    @Override public void setStatusPoints(int v) { this.statusPoints = v; }
+    @Override public void addStatusPoints(int v) { this.statusPoints += v; }
+
+    @Override public int getAbilityPoints() { return abilityPoints; }
+    @Override public void setAbilityPoints(int v) { this.abilityPoints = v; }
+    @Override public void addAbilityPoints(int v) { this.abilityPoints += v; }
 
     @Override
     public int xpForNext() {
@@ -75,27 +102,47 @@ public class StatusData implements IStatusData {
         if (this.level > this.maxLevel) { this.level = this.maxLevel; this.exp = 0; }
     }
 
-    @Override
-    public void setRegenPerTick(float v) {
-        this.regenPerTick = v;
-    }
-
-    @Override
-    public float getRegenPerTick() {
-        return this.regenPerTick;
-    }
+    @Override public void setRegenPerTick(float v) { this.regenPerTick = v; }
+    @Override public float getRegenPerTick() { return this.regenPerTick; }
 
     @Override public void setExp(int exp) { this.exp = Math.max(0, exp); normalize(); }
 
     @Override
     public void addExp(int amount) {
-        if (amount <= 0 || this.level >= 100) return;
+        if (amount <= 0 || this.level >= MAX_LEVEL) return;
 
-        // Utilを使って計算
+        int oldLevel = this.level;
         MageLevelUtil.LevelResult result = MageLevelUtil.processExpGain(this.level, this.exp, amount);
 
         this.level = result.level();
         this.exp = result.exp();
+
+        if (this.level > oldLevel) {
+            for (int l = oldLevel + 1; l <= this.level; l++) {
+                applyLevelUpRewards(l);
+            }
+        }
+    }
+
+    private void applyLevelUpRewards(int newLevel) {
+        float multiplier = 1.038f;
+        if (this.race == RaceType.ELF) {
+            multiplier = 1.05f;
+        } else if (this.race == RaceType.DEMON) {
+            multiplier = 1.045f;
+        }
+
+        this.maxMana *= multiplier;
+        this.regenPerTick += 0.005f;
+
+        if (newLevel % 5 == 0) {
+            this.statusPoints += 1;
+        }
+        if (newLevel % 10 == 0) {
+            this.abilityPoints += 1;
+        }
+
+        this.mana = this.maxMana; // 魔力全回復
     }
 
     private void normalize() {
@@ -126,13 +173,16 @@ public class StatusData implements IStatusData {
         return true;
     }
 
-    // --- Mastery & Detection Implementations ---
-    @Override public float getSpellMastery(ResourceLocation id) { return spellMasteries.getOrDefault(id, 0.0f); }
-    @Override
-    public Map<ResourceLocation, Float> getAllSpellMasteries() {
-        return this.spellMasteries;
-    }
-    @Override public void setSpellMastery(ResourceLocation id, float v) { spellMasteries.put(id, v); }
+    @Override public float getStamina() { return stamina; }
+    @Override public void setStamina(float s) { this.stamina = Mth.clamp(s, 0, maxStamina); }
+    @Override public float getMaxStamina() { return maxStamina; }
+    @Override public void setMaxStamina(float s) { this.maxStamina = Math.max(0, s); }
+    @Override public void consumeStamina(float a) { setStamina(this.stamina - a); }
+
+    // --- Proficiency & Detection Implementations ---
+    @Override public int getSpellProficiency(ResourceLocation id) { return ProficienciesMap.getOrDefault(id, 0); }
+    @Override public Map<ResourceLocation, Integer> getAllSpellProficiencies() { return this.ProficienciesMap; }
+    @Override public void setSpellProficiency(ResourceLocation id, int v) { ProficienciesMap.put(id, v); }
     @Override public boolean isDetected() { return detected; }
     @Override public void setDetected(boolean d) { this.detected = d; }
 
@@ -140,8 +190,6 @@ public class StatusData implements IStatusData {
     public void syncAll(net.minecraft.server.level.ServerPlayer player) {
         CompoundTag nbt = new CompoundTag();
         this.save(nbt);
-
-        // 修正：引数を2つにする (playerのID, データのNBT)
         ModNet.CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> player),
                 new SyncStatusS2C(player.getId(), nbt)
@@ -153,44 +201,65 @@ public class StatusData implements IStatusData {
     public void save(CompoundTag tag) {
         tag.putBoolean("Chosen", chosen);
         tag.putInt("Race", race.getId());
+
+        // ★追加: 職業と天賦スキルを保存
+        tag.putInt("JobClass", jobClass.getId());
+        tag.putInt("InnateSkill", innateSkill.getId());
+
         tag.putInt("MageLevel", level);
         tag.putInt("MageMaxLevel", maxLevel);
         tag.putInt("MageExp", exp);
+        tag.putInt("StatusPoints", statusPoints);
+        tag.putInt("AbilityPoints", abilityPoints);
         tag.putFloat("MagicAttack", magicAttack);
         tag.putFloat("MagicDefense", magicDefense);
         tag.putFloat("Mana", mana);
         tag.putFloat("MaxMana", maxMana);
+        tag.putFloat("Stamina", stamina);
+        tag.putFloat("MaxStamina", maxStamina);
+        tag.putFloat("RegenPerTick", regenPerTick);
         tag.putBoolean("Detected", detected);
 
         ListTag list = new ListTag();
-        spellMasteries.forEach((id, val) -> {
+        ProficienciesMap.forEach((id, val) -> {
             CompoundTag entry = new CompoundTag();
             entry.putString("Id", id.toString());
-            entry.putFloat("Val", val);
+            // ★ここを putFloat から putInt に修正！
+            entry.putInt("Val", val);
             list.add(entry);
         });
-        tag.put("Masteries", list);
+        tag.put("Proficiencies", list);
     }
 
     @Override
     public void load(CompoundTag tag) {
         this.chosen = tag.getBoolean("Chosen");
         this.race = RaceType.fromId(tag.getInt("Race"));
+
+        // ★追加: 職業と天賦スキルを読み込み (データがない場合は NONE にする)
+        this.jobClass = tag.contains("JobClass") ? JobType.fromId(tag.getInt("JobClass")) : JobType.NONE;
+        this.innateSkill = tag.contains("InnateSkill") ? InnateSkillType.fromId(tag.getInt("InnateSkill")) : InnateSkillType.NONE;
+
         this.maxLevel = tag.contains("MageMaxLevel") ? tag.getInt("MageMaxLevel") : MAX_LEVEL;
         this.level = Math.max(MIN_LEVEL, tag.getInt("MageLevel"));
         this.exp = tag.getInt("MageExp");
-        this.magicAttack = tag.getFloat("MagicAttack");
-        this.magicDefense = tag.getFloat("MagicDefense");
-        this.maxMana = tag.getFloat("MaxMana");
+        this.statusPoints = tag.getInt("StatusPoints");
+        this.abilityPoints = tag.getInt("AbilityPoints");
+        this.magicAttack = tag.contains("MagicAttack") ? tag.getFloat("MagicAttack") : MIN_MAGIC_ATTACK;
+        this.magicDefense = tag.contains("MagicDefense") ? tag.getFloat("MagicDefense") : MIN_MAGIC_DEFENCE;
+        this.maxMana = tag.contains("MaxMana")? tag.getFloat("MaxMana") : MIN_MANA;
         this.mana = tag.getFloat("Mana");
+        this.maxStamina = tag.contains("MaxStamina") ? tag.getFloat("MaxStamina") : 100.0f;
+        this.stamina = tag.contains("Stamina") ? tag.getFloat("Stamina") : 100.0f;
+        this.regenPerTick = tag.contains("RegenPerTick") ? tag.getFloat("RegenPerTick") : MIN_REGEN;
         this.detected = tag.getBoolean("Detected");
 
-        spellMasteries.clear();
-        if (tag.contains("Masteries", Tag.TAG_LIST)) {
-            ListTag list = tag.getList("Masteries", Tag.TAG_COMPOUND);
+        ProficienciesMap.clear();
+        if (tag.contains("Proficiencies", Tag.TAG_LIST)) {
+            ListTag list = tag.getList("Proficiencies", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
-                spellMasteries.put(ResourceLocation.tryParse(entry.getString("Id")), entry.getFloat("Val"));
+                ProficienciesMap.put(ResourceLocation.tryParse(entry.getString("Id")), entry.getInt("Val"));
             }
         }
         normalize();

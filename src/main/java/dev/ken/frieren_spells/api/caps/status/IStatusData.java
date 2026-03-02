@@ -2,6 +2,8 @@ package dev.ken.frieren_spells.api.caps.status;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+
 import java.util.Map;
 
 public interface IStatusData {
@@ -10,6 +12,12 @@ public interface IStatusData {
     void setChosen(boolean chosen);
     RaceType getRace();
     void setRace(RaceType race);
+
+    JobType getJobClass();
+    void setJobClass(JobType jobClass);
+
+    InnateSkillType getInnateSkill();
+    void setInnateSkill(InnateSkillType skill);
 
     // --- Mage Level (レベル・経験値) ---
     int getLevel();
@@ -23,6 +31,14 @@ public interface IStatusData {
     void addExp(int amount);
     int xpForNext();
     float getProgress();
+
+    int getStatusPoints();
+    void setStatusPoints(int v);
+    void addStatusPoints(int v);
+
+    int getAbilityPoints();
+    void setAbilityPoints(int v);
+    void addAbilityPoints(int v);
 
     // --- Stats (戦闘ステータス) ---
     float getMagicAttack();
@@ -38,15 +54,21 @@ public interface IStatusData {
     void consumeMana(float amount);
     boolean regenOnce();
 
-    // --- Masteries & Detection (熟練度・探知) ---
-    float getSpellMastery(ResourceLocation spellId);
-    Map<ResourceLocation, Float> getAllSpellMasteries();
+    float getStamina();
+    void setStamina(float s);
+    float getMaxStamina();
+    void setMaxStamina(float s);
+    void consumeStamina(float a);
 
-    void setSpellMastery(ResourceLocation spellId, float value);
+    // --- Proficiency & Detection (熟練度・探知) ---
+    int getSpellProficiency(ResourceLocation spellId);
+    void setSpellProficiency(ResourceLocation spellId, int level);
+    Map<ResourceLocation, Integer> getAllSpellProficiencies();
+
     boolean isDetected();
     void setDetected(boolean detected);
 
-    void syncAll(net.minecraft.server.level.ServerPlayer player);
+    void syncAll(ServerPlayer player);
 
     // --- Persistence ---
     void save(CompoundTag tag);

@@ -20,20 +20,24 @@ import javax.annotation.Nullable;
 import java.util.UUID;
 
 public class DefensiveMagicEntity extends Entity {
+    // 寿命管理（SpellTickHandlerから毎tick延長される想定）
     private int life = 10;
+
     @Nullable
     private UUID ownerUuid;
 
-    private float barrierHp = 20.0f;
-    private float barrierMaxHp = 20.0f;
-    private float skillLevel = 1.0f;
+    private float barrierHp = 40.0f;
+    private float barrierMaxHp = 40.0f;
+
+    // 他のシステムと合わせるため、floatからintの熟練度へ変更
+    private int proficiency = 1;
 
     private static final EntityDataAccessor<Boolean> FULL_COVERAGE = SynchedEntityData.defineId(DefensiveMagicEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> PANEL_INDEX = SynchedEntityData.defineId(DefensiveMagicEntity.class, EntityDataSerializers.INT);
 
     public DefensiveMagicEntity(EntityType<? extends DefensiveMagicEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
+        this.noPhysics = true; // 物理的な衝突判定は持たず、hurtでダメージを吸う
     }
 
     @Override
@@ -42,12 +46,19 @@ public class DefensiveMagicEntity extends Entity {
         this.entityData.define(PANEL_INDEX, 0);
     }
 
-    public void init(LivingEntity owner, float skill, boolean fullCoverage, int index) {
+    /**
+     * 初期化メソッド
+     * @param owner 術者
+     * @param proficiency 熟練度 (1-10)
+     * @param fullCoverage 全面展開かどうか
+     * @param index パネルのインデックス
+     */
+    public void init(LivingEntity owner, int proficiency, boolean fullCoverage, int index) {
         this.ownerUuid = owner.getUUID();
-        this.skillLevel = skill;
+        this.proficiency = proficiency;
         this.setFullCoverage(fullCoverage, index);
 
-        float maxHp = 20.0f + (skill * 10.0f);
+        float maxHp = 40.0f + (proficiency * 10.0f);
         this.barrierMaxHp = maxHp;
         this.barrierHp = maxHp;
         this.life = 10;
@@ -62,6 +73,7 @@ public class DefensiveMagicEntity extends Entity {
 
     public boolean isFullCoverage() { return this.entityData.get(FULL_COVERAGE); }
     public int getPanelIndex() { return this.entityData.get(PANEL_INDEX); }
+    public int getProficiency() { return this.proficiency; }
 
     public void extendLife(int amount) { this.life = amount; }
 
@@ -70,14 +82,17 @@ public class DefensiveMagicEntity extends Entity {
         super.tick();
         LivingEntity owner = getOwner();
 
+        // 術者がいない、または死んでいる場合は消滅
         if (owner == null || !owner.isAlive()) {
             if (!level().isClientSide) this.discard();
             return;
         }
 
+        // 常に術者の位置に追従
         updatePosition(owner);
 
         if (!level().isClientSide) {
+            // 寿命を減らす。Spell側から維持パケットが来なくなると消滅する
             life--;
             if (life <= 0) this.discard();
         }
@@ -85,11 +100,10 @@ public class DefensiveMagicEntity extends Entity {
 
     private void updatePosition(LivingEntity owner) {
         if (isFullCoverage()) {
-            // --- 全面展開（球体）ロジック ---
+            // --- 全面展開（フィボナッチ球体配置） ---
             int totalPanels = 32;
             int i = getPanelIndex();
 
-            // フィボナッチ球による配置
             double offset = 2.0 / totalPanels;
             double increment = Math.PI * (3.0 - Math.sqrt(5.0));
 
@@ -104,8 +118,7 @@ public class DefensiveMagicEntity extends Entity {
             Vec3 posOffset = new Vec3(x, y, z).scale(radius);
             this.setPos(owner.getX() + posOffset.x, owner.getEyeY() - 0.5 + posOffset.y, owner.getZ() + posOffset.z);
 
-            // 【重要】向きの修正：中心から外側を向くように設定
-            // atan2(x, z) で平面の向き(Yaw)を、y で上下(Pitch)を計算
+            // 中心から外側を向くように設定
             float yaw = (float) (Math.atan2(x, z) * (180 / Math.PI));
             float pitch = (float) (-(Math.asin(y) * (180 / Math.PI)));
 
@@ -113,12 +126,17 @@ public class DefensiveMagicEntity extends Entity {
             this.setXRot(pitch);
 
         } else {
-            // --- 一部展開（正面）ロジック ---
+            // --- 一部展開（正面盾） ---
             Vec3 look = owner.getLookAngle();
-            Vec3 pos = owner.getEyePosition().add(look.scale(1.5));
+
+            // 視線の少し先に配置
+            double distance = 1.5;
+            double yOffset = 0.2; // 以前より少し下げて視界を確保
+
+            Vec3 pos = owner.getEyePosition().add(look.scale(distance)).add(0, -yOffset, 0);
             this.setPos(pos.x, pos.y, pos.z);
 
-            // プレイヤーの視線に完全に同期させる
+            // 術者の視線に同期
             this.setYRot(owner.getYRot());
             this.setXRot(owner.getXRot());
         }
@@ -130,17 +148,22 @@ public class DefensiveMagicEntity extends Entity {
 
         float processedDamage = amount;
 
-        // 判定：魔力系攻撃（飛び道具等）か物理系攻撃か
+        // --- ダメージ計算ロジック（フリーレン流） ---
+        // 1. 魔法・飛び道具系：熟練度が高いほど大幅に軽減
         if (source.is(DamageTypeTags.IS_PROJECTILE) || source.is(DamageTypeTags.WITCH_RESISTANT_TO)) {
-            processedDamage = amount / (this.skillLevel + 1.0f);
+            processedDamage = amount / (1.0f + (this.proficiency * 1.0f));
             playShieldHitEffect();
-        } else {
-            // 物理攻撃に弱い設定
-            processedDamage = amount * 5.0f;
+        }
+        // 2. 物理・近接攻撃：魔法よりはダメージを通すが、一応耐える
+        else {
+            processedDamage = amount * 1.2f;
             this.level().playSound(null, getX(), getY(), getZ(), SoundEvents.ANVIL_PLACE, SoundSource.NEUTRAL, 0.5f, 1.5f);
         }
 
         this.barrierHp -= processedDamage;
+
+        // 被弾時のノックバック同期用
+        this.hurtMarked = true;
 
         if (this.barrierHp <= 0) {
             breakEffect();
@@ -151,6 +174,9 @@ public class DefensiveMagicEntity extends Entity {
         return true;
     }
 
+    /**
+     * 外部からのダメージ吸収用。術者が受けるダメージを肩代わりさせる際に呼ぶ
+     */
     public boolean absorb(float amount, DamageSource source) {
         if (this.level().isClientSide) return true;
         this.hurt(source, amount);
@@ -180,10 +206,16 @@ public class DefensiveMagicEntity extends Entity {
     }
 
     @Override
+    public boolean isPickable() {
+        return true;
+    }
+
+    @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.hasUUID("Owner")) this.ownerUuid = tag.getUUID("Owner");
         this.barrierHp = tag.getFloat("BarrierHp");
-        this.skillLevel = tag.getFloat("SkillLevel");
+        this.barrierMaxHp = tag.getFloat("BarrierMaxHp");
+        this.proficiency = tag.getInt("Proficiency");
         setFullCoverage(tag.getBoolean("Full"), tag.getInt("Idx"));
     }
 
@@ -191,8 +223,13 @@ public class DefensiveMagicEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         if (ownerUuid != null) tag.putUUID("Owner", ownerUuid);
         tag.putFloat("BarrierHp", this.barrierHp);
-        tag.putFloat("SkillLevel", this.skillLevel);
+        tag.putFloat("BarrierMaxHp", this.barrierMaxHp);
+        tag.putInt("Proficiency", this.proficiency);
         tag.putBoolean("Full", isFullCoverage());
         tag.putInt("Idx", getPanelIndex());
     }
+
+    public float getBarrierMaxHp() { return barrierMaxHp; }
+    public void setBarrierMaxHp(float barrierMaxHp) { this.barrierMaxHp = barrierMaxHp; }
+    public float getBarrierHp() { return barrierHp; }
 }

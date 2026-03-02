@@ -1,16 +1,20 @@
 package dev.ken.frieren_spells.api.mana_manipulation;
 
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 
 public abstract class AbstractManaManipulation {
 
     public abstract String getName();
 
-    public abstract void onTick(Player player, int level);
+    /** 毎チックの処理（バフの適用など） */
+    public abstract void onTick(LivingEntity entity, int level);
 
-    public void onActivated(Player player){}
+    /** 発動した瞬間の処理 */
+    public void onActivated(LivingEntity entity) {}
 
-    public void onDeactivated(Player player){}
+    /** 解除された瞬間の処理 */
+    public void onDeactivated(LivingEntity entity) {}
 
+    /** 消費マナ（1チックあたり） */
     public abstract float getManaCost(int level);
 }

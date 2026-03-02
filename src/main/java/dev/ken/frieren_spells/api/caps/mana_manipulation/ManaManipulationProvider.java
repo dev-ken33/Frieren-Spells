@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public class ManaManipulationProvider implements ICapabilitySerializable<CompoundTag> {
-    public static final ResourceLocation KEY = ResourceLocation.tryParse( "mana_manipulation");
+    public static final ResourceLocation KEY = Main.id("mana_manipulation");
 
     public static final Capability<ManaManipulationData> CAP = CapabilityManager.get(new CapabilityToken<>() { });
 

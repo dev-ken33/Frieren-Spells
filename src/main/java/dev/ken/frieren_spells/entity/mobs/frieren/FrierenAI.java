@@ -1,10 +1,20 @@
 package dev.ken.frieren_spells.entity.mobs.frieren;
 
 import dev.ken.frieren_spells.api.entity.ai.AbstractMageAI;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public class FrierenAI extends AbstractMageAI<FrierenEntity> {
+
+    // フリーレン独自の詠唱パターン
+    public enum FrierenPattern {
+        NONE,
+        STORM_ZOLTRAAK,   // 圧倒的な物量による全方位・多重射撃
+        JUDGEMENT_RAY,    // 高火力の収束照射（バーストの強化版）
+        CALM_EVASION      // 最小限の動きで回避しながらの牽制
+    }
+
+    private FrierenPattern currentPattern = FrierenPattern.NONE;
 
     public FrierenAI(FrierenEntity mage, float maxMana, float manaRegen, double attackRange) {
         super(mage, maxMana, manaRegen, attackRange);
@@ -12,86 +22,162 @@ public class FrierenAI extends AbstractMageAI<FrierenEntity> {
 
     @Override
     protected void handleIdle() {
-        // 実在する targetingConditions を使って索敵
-        LivingEntity nearest = mage.level().getNearestEntity(
-                LivingEntity.class, mage.targetingConditions, mage,
-                mage.getX(), mage.getY(), mage.getZ(),
-                mage.getBoundingBox().inflate(detectionRange)
-        );
-        if (nearest != null) {
-            mage.setTarget(nearest);
-            currentState = MageState.CHASE;
+        if (mage.getTarget() != null && mage.getTarget().isAlive()) {
+            this.target = mage.getTarget();
+            resetPattern();
+        } else {
+            mage.setFlying(false);
         }
     }
 
     @Override
     protected void handleChase() {
-        if (target == null) return;
-
-        double dist = mage.distanceTo(target);
-
-        // 1. 賢い判断：近すぎたら逃げる
-        if (dist < 8.0) {
-            currentState = MageState.EVADING;
-            return;
-        }
-
-        // 2. 賢い判断：マナとクールダウンを見て攻撃
-        if (mage.isZoltraakReady() && mage.getMana() > 10.0F) {
-            this.currentAttackType = selectAttackType();
-            this.castTimeRemaining = 10; // フリーレンは詠唱が速い
-            this.currentState = MageState.CASTING;
-            triggerCastAnimation(currentAttackType);
-        }
-    }
-
-    @Override
-    protected void handleCasting() {
-        if (castTimeRemaining <= 0) {
-            executeAttack();
-            currentState = MageState.CHASE;
-        }
-    }
-
-    @Override
-    protected void executeAttack() {
-        if (target == null) return;
-        switch (currentAttackType) {
-            case SINGLE -> mage.shootZoltraak(target);
-            case MULTI -> mage.shootMultiZoltraak(target, 5);
-            case BURST -> mage.startBurstZoltraak(target, 60);
-        }
-    }
-
-    @Override
-    protected AttackType selectAttackType() {
-        if (mage.getMana() > 50.0F) return AttackType.MULTI;
-        return AttackType.SINGLE;
-    }
-
-    // 空実装でエラー回避
-    @Override protected void handleDefending() { currentState = MageState.CHASE; }
-    @Override
-    protected void handleEvading() {
-        if (target == null) {
+        if (target == null || !target.isAlive()) {
             currentState = MageState.IDLE;
             return;
         }
 
-        // ターゲットの反対側（後ろ）の地点を計算
-        Vec3 backStepPos = mage.position().subtract(target.position()).normalize().scale(4.0);
-        // getNavigation().moveTo を使うと体が移動方向を向いてしまうので、
-        // 物理的にノックバックのように後ろに跳ねる（バックステップ）
-        Vec3 motion = mage.getDeltaMovement();
-        mage.setDeltaMovement(backStepPos.x * 0.2, 0.2, backStepPos.z * 0.2);
+        double dist = mage.distanceTo(target);
 
-        // ターゲットを注視し続ける
-        mage.getLookControl().setLookAt(target, 100F, 100F);
+        // フリーレンは至近距離(4m)まで詰められない限り動じない
+        if (dist < 4.0) {
+            currentState = MageState.EVADING;
+            return;
+        }
 
-        if (mage.distanceTo(target) > 10.0) {
-            currentState = MageState.CHASE;
+        // 攻撃判断
+        if (mage.isZoltraakReady() && dist <= attackRange && mage.hasLineOfSight(target)) {
+            this.currentPattern = selectPattern(dist);
+            startPattern();
+            return;
+        }
+
+        updateFlightControl();
+    }
+
+    private FrierenPattern selectPattern(double dist) {
+        float rand = mage.getRandom().nextFloat();
+
+        // 敵との距離やマナの状態に関わらず、基本は物量(STORM)
+        if (rand < 0.6f) return FrierenPattern.STORM_ZOLTRAAK;
+        if (dist < 10.0 || rand < 0.8f) return FrierenPattern.JUDGEMENT_RAY;
+        return FrierenPattern.CALM_EVASION;
+    }
+
+    @Override
+    protected void handleCasting() {
+        if (target == null || !target.isAlive()) {
+            resetPattern();
+            return;
+        }
+        // 悠然とターゲットを見据える
+        mage.getLookControl().setLookAt(target, 20.0F, 20.0F);
+        executePattern();
+    }
+
+    @Override
+    protected void executePattern() {
+        switch (currentPattern) {
+            case STORM_ZOLTRAAK -> executeStormZoltraak();
+            case JUDGEMENT_RAY -> executeJudgementRay();
+            case CALM_EVASION -> executeCalmEvasion();
+            default -> resetPattern();
         }
     }
-    @Override protected void triggerCastAnimation(AttackType type) { mage.triggerAnim("attack", "animation.mage.cast"); }
-    @Override protected void triggerDefendAnimation() { mage.triggerAnim("attack", "animation.mage.defend"); }
+
+    // --- 技の実装 ---
+
+    /**
+     * 【技：多重魔法・嵐】
+     * 5発、8発と段階的に増えるゾルトラークの雨を降らせる。
+     */
+    private void executeStormZoltraak() {
+        if (patternTick == 1) mage.triggerAnim("attack", "animation.frieren.cast");
+
+        // タイムラインに合わせて波状攻撃
+        if (patternTick == 10) mage.shootMultiZoltraak(target, 5);
+        if (patternTick == 25) mage.shootMultiZoltraak(target, 8);
+
+        if (patternTick >= 40) {
+            mage.setZoltraakCooldown(20);
+            resetPattern();
+        }
+    }
+
+    /**
+     * 【技：裁きの光線（バースト）】
+     * 長時間の照射。フェルンより長く、一発が重い。
+     */
+    private void executeJudgementRay() {
+        if (patternTick == 1) {
+            mage.startBurstZoltraak(target, 80); // 4秒間のバースト
+        }
+
+        if (patternTick >= 85) {
+            resetPattern();
+        }
+    }
+
+    /**
+     * 【技：静かなる回避】
+     * 横にスライドしながら牽制の単発撃ち。
+     */
+    private void executeCalmEvasion() {
+        if (patternTick % 5 == 0 && patternTick < 20) {
+            // カニ歩き移動
+            Vec3 side = new Vec3(-(target.getZ() - mage.getZ()), 0, target.getX() - mage.getX()).normalize().scale(0.3);
+            mage.setDeltaMovement(side.x, 0, side.z);
+        }
+
+        if (patternTick == 10 || patternTick == 20) {
+            mage.shootZoltraak(target);
+        }
+
+        if (patternTick >= 30) resetPattern();
+    }
+
+    // --- 補助挙動 ---
+
+    @Override
+    protected void handleDefending() {
+        // 修正：target が null でないか、かつ生きているかを確認してから注視する
+        if (target != null && target.isAlive()) {
+            // フリーレンの防御は完璧。防御中もターゲットを分析するように見つめる
+            mage.getLookControl().setLookAt(target, 100.0F, 100.0F);
+        } else {
+            // もしターゲットがいなければ、防御を解いてIDLEに戻る
+            resetPattern();
+            return;
+        }
+
+        if (patternTick >= 60) resetPattern(); // 3秒間鉄壁
+    }
+
+    @Override
+    protected void handleEvading() {
+        // 修正：targetの生存チェックを追加
+        if (target == null || !target.isAlive()) {
+            resetPattern();
+            return;
+        }
+
+        Vec3 away = mage.position().subtract(target.position()).normalize().scale(0.6);
+        mage.setDeltaMovement(away.x, 0.1, away.z);
+
+        // mage.distanceTo(target) も target が null だと落ちるのでここも安全
+        if (mage.distanceTo(target) > 13.0 || patternTick > 30) resetPattern();
+    }
+
+    protected void updateFlightControl() {
+        double groundY = mage.level().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, mage.blockPosition()).getY();
+        double idealY = groundY + 3.5; // フェルンより少し高い位置で俯瞰する
+        double ySpeed = (idealY - mage.getY()) * 0.1;
+        mage.setDeltaMovement(mage.getDeltaMovement().x, Math.max(-0.05, Math.min(0.05, ySpeed)), mage.getDeltaMovement().z);
+        mage.setFlying(true);
+    }
+
+    @Override
+    protected void triggerDefendAnimation() {
+        mage.triggerAnim("attack", "animation.frieren.defend");
+    }
 }

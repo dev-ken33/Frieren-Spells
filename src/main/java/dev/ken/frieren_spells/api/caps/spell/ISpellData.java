@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set; // ★これをimportに追加
 
 public interface ISpellData {
     boolean hasLearned(ResourceLocation id);
@@ -25,9 +26,9 @@ public interface ISpellData {
 
     void setSelectedSpells(ResourceLocation[] spells);
 
-    int getMasteryLevel(ResourceLocation spellId);
-    void setMasteryLevel(ResourceLocation spellId, int level);
-
+    Map<ResourceLocation, Integer> getProficiencyMap();
+    int getProficiency(ResourceLocation spellId);
+    void setProficiency(ResourceLocation spellId, int proficiency);
 
     @Nullable
     AttackPatternData getAttackPattern(ResourceLocation spellId);
@@ -39,6 +40,14 @@ public interface ISpellData {
     Map<ResourceLocation, AttackPatternData> getAllAttackPatterns();
 
     ResourceLocation getSelectedSpell(int slot);
+
+    // ==========================================
+    // ★追加: トグル型魔法（飛行・防御の維持など）の管理
+    // ==========================================
+    boolean isSpellActive(ResourceLocation spellId);
+    void setSpellActive(ResourceLocation spellId, boolean active);
+    Set<ResourceLocation> getActiveSpells();
+    // ==========================================
 
     CompoundTag save(CompoundTag tag);
     void load(CompoundTag tag);

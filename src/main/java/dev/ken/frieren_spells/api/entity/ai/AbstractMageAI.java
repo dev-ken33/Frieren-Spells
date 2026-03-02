@@ -3,7 +3,6 @@ package dev.ken.frieren_spells.api.entity.ai;
 import dev.ken.frieren_spells.api.entity.AbstractMageEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
@@ -16,16 +15,12 @@ public abstract class AbstractMageAI<T extends AbstractMageEntity> {
     protected double detectionRange = 32.0;
 
     protected MageState currentState = MageState.IDLE;
-    protected AttackType currentAttackType = AttackType.SINGLE;
 
-    protected int castTimeRemaining = 0;
+    // パターンの進行度を管理するティックカウンター
+    protected int patternTick = 0;
 
     public enum MageState {
         IDLE, CAUTION, CHASE, CASTING, DEFENDING, EVADING
-    }
-
-    public enum AttackType {
-        SINGLE, MULTI, BURST
     }
 
     public AbstractMageAI(T mage, float maxMana, float manaRegen, double attackRange) {
@@ -38,104 +33,110 @@ public abstract class AbstractMageAI<T extends AbstractMageEntity> {
     public void tick() {
         this.target = mage.getTarget();
 
-        // 1. ターゲットの生存確認（死体撃ち防止の核心）
+        // 1. ターゲットの生存・存在確認
         if (target != null && (!target.isAlive() || target.isRemoved())) {
             this.mage.setTarget(null);
             this.target = null;
-            this.currentState = MageState.IDLE;
+            this.resetPattern();
         }
 
-        // 2. 詠唱タイマー更新
-        if (castTimeRemaining > 0) castTimeRemaining--;
-
-        // 3. 行動分岐
+        // 2. 行動分岐
         updateAction();
     }
 
+    public void setTarget(LivingEntity target) {
+        this.target = target;
+    }
+
     protected void updateAction() {
-        // 1. 防御は最優先の割り込み（これはそのままでOK）
-        if (shouldDefend() && mage.isDefensiveReady()) {
-            currentState = MageState.DEFENDING;
-            executeDefense();
+        // 1. 防御割り込み
+        if (currentState != MageState.DEFENDING && shouldDefend() && mage.isDefensiveReady()) {
+            startDefense();
             return;
         }
 
-        // 2. 「継続中の状態」がある場合は、新しい行動(CHASEなど)の判断をさせない
+        // 2. 継続状態の処理
         if (currentState == MageState.CASTING || currentState == MageState.DEFENDING || currentState == MageState.EVADING) {
             switch (currentState) {
-                case CASTING -> handleCasting();
-                case DEFENDING -> handleDefending();
-                case EVADING -> handleEvading();
+                case CASTING -> {
+                    handleCasting(); // サブクラスで executePattern() を呼び出す
+                    patternTick++;
+                }
+                case DEFENDING -> {
+                    handleDefending();
+                    patternTick++;
+                }
+                case EVADING -> {
+                    handleEvading();
+                    patternTick++;
+                }
             }
-            return; // 継続中の処理をしたら終了
+            return;
         }
 
-        // 3. 待機中または追跡中のみ、次の行動を考える
+        // 3. 通常状態の処理
         switch (currentState) {
             case IDLE -> handleIdle();
             case CHASE -> handleChase();
         }
     }
 
-    // --- 実在するエンティティの機能を使ったメソッド ---
+    /**
+     * 新しいパターンの開始（サブクラスから呼び出す）
+     */
+    protected void startPattern() {
+        this.currentState = MageState.CASTING;
+        this.patternTick = 0;
+    }
+
+    /**
+     * パターンの終了とリセット
+     */
+    protected void resetPattern() {
+        this.currentState = MageState.CHASE;
+        this.patternTick = 0;
+    }
+
+    // --- ユーティリティ ---
 
     protected boolean shouldDefend() {
-        // 周囲の弾を検知するロジック（Entityのレベルを利用）
         List<? extends Projectile> projectiles = mage.level().getEntitiesOfClass(Projectile.class,
                 mage.getBoundingBox().inflate(6.0), p -> p.getOwner() != mage);
         return !projectiles.isEmpty();
     }
 
-    protected void executeDefense() {
-        mage.deployDefenseMagic(40); // 2秒間
+    protected void startDefense() {
+        this.currentState = MageState.DEFENDING;
+        this.patternTick = 0;
+        mage.deployDefenseMagic(40);
         triggerDefendAnimation();
     }
 
-    protected void handleCooldown() {
-        // デフォルトでは何もしない、または基本の待機処理
-    }
+    // --- 子クラスで実装が必要な抽象メソッド ---
 
-    /**
-     * 攻撃の種類に応じた基本の詠唱時間を返す。
-     */
-    protected int getCastTime(AttackType type) {
-        return switch (type) {
-            case SINGLE -> 20; // 1秒
-            case MULTI -> 40;  // 2秒
-            case BURST -> 10;  // 0.5秒
-        };
-    }
-
-    /**
-     * 飛行や高度の制御を毎チック更新する。
-     */
-    protected void updateFlightControl() {
-        // デフォルトでは何もしない
-    }
-
-    // AbstractMageAI.java 内に追加
-
-    /**
-     * 即座に反応すべき脅威（飛来する魔法など）があるか。
-     * MageGoal が「ターゲットがいなくてもこのAIを動かすべきか」を判断するために使う。
-     */
-    public boolean isUnderImmediateThreat() {
-        // 既に実装した shouldDefend() を再利用する
-        // これにより、矢や魔法が飛んできた瞬間に canUse() が true になる
-        return shouldDefend();
-    }
-
-
-    // 子クラスで実装
     protected abstract void handleIdle();
     protected abstract void handleChase();
+
+    /** * キャスティング中の挙動を記述。
+     * 通常はターゲットへの注視(LookControl)と executePattern() の呼び出しを行う。
+     */
     protected abstract void handleCasting();
+
     protected abstract void handleDefending();
     protected abstract void handleEvading();
-    protected abstract void executeAttack();
-    protected abstract AttackType selectAttackType();
-    protected abstract void triggerCastAnimation(AttackType type);
+
+    /**
+     * 具体的な魔法の発動シーケンス（タイムライン）を記述する。
+     * patternTick の値に応じてアクション（発射、移動、アニメーション）を振り分ける。
+     */
+    protected abstract void executePattern();
+
     protected abstract void triggerDefendAnimation();
 
     public MageState getCurrentState() { return currentState; }
+
+    public boolean isUnderImmediateThreat() {
+        // 将来的にはここで周囲の ZoltraakEntity を探知するロジックを入れる
+        return false;
+    }
 }

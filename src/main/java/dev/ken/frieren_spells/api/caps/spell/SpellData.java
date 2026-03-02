@@ -14,11 +14,14 @@ public class SpellData implements ISpellData {
     private final ResourceLocation[] selectedSpells = new ResourceLocation[4];
     private int currentSlot = 0;
 
-    private final Map<ResourceLocation, Integer> mastery = new HashMap<>();
+    private final Map<ResourceLocation, Integer> proficiency = new HashMap<>();
 
 
     private final Map<ResourceLocation, AttackPatternData> attackPatterns = new HashMap<>();
     private final Map<ResourceLocation, Integer> attackPatternIndex = new HashMap<>();
+
+
+    private final Set<ResourceLocation> activeSpells = new HashSet<>();
 
     @Override
     public boolean hasLearned(ResourceLocation id) {
@@ -102,15 +105,21 @@ public class SpellData implements ISpellData {
     }
 
     @Override
-    public int getMasteryLevel(ResourceLocation spellId) {
-        return mastery.getOrDefault(spellId, 0);
+    public int getProficiency(ResourceLocation spellId) {
+        return proficiency.getOrDefault(spellId, 0);
     }
 
     @Override
-    public void setMasteryLevel(ResourceLocation spellId, int level) {
-        mastery.put(spellId, Mth.clamp(level, 0, 10));
+    public void setProficiency(ResourceLocation spellId, int level) {
+        proficiency.put(spellId, Mth.clamp(level, 0, 10));
     }
 
+
+    @Override
+    public Map<ResourceLocation, Integer> getProficiencyMap() {
+        // Collections.unmodifiableMap でラップして、外部から直接Mapを操作されないようにします
+        return java.util.Collections.unmodifiableMap(this.proficiency);
+    }
 
     @Override
     public int getAttackPatternIndex(ResourceLocation spellId) {
@@ -121,9 +130,6 @@ public class SpellData implements ISpellData {
     public void setAttackPatternIndex(ResourceLocation spellId, int idx) {
         attackPatternIndex.put(spellId, Math.max(0, idx));
     }
-
-
-
     @Override
     public AttackPatternData getAttackPattern(ResourceLocation spellId) {
         return attackPatterns.get(spellId);
@@ -143,6 +149,29 @@ public class SpellData implements ISpellData {
         return Collections.unmodifiableMap(attackPatterns);
     }
 
+    // ==========================================
+    // トグル型魔法（飛行・防御の維持など）の管理
+    // ==========================================
+    @Override
+    public boolean isSpellActive(ResourceLocation spellId) {
+        return activeSpells.contains(spellId);
+    }
+
+    @Override
+    public void setSpellActive(ResourceLocation spellId, boolean active) {
+        if (active) {
+            activeSpells.add(spellId);
+        } else {
+            activeSpells.remove(spellId);
+        }
+    }
+
+    @Override
+    public Set<ResourceLocation> getActiveSpells() {
+        // 外部から直接改変されないようラップして返す
+        return Collections.unmodifiableSet(activeSpells);
+    }
+
 
     @Override
     public CompoundTag save(CompoundTag tag) {
@@ -160,14 +189,14 @@ public class SpellData implements ISpellData {
 
         tag.putInt("current_slot", currentSlot);
 
-        ListTag masteryList = new ListTag();
-        for (var entry : mastery.entrySet()) {
+        ListTag proficiencyList = new ListTag();
+        for (var entry : proficiency.entrySet()) {
             CompoundTag m = new CompoundTag();
             m.putString("id", entry.getKey().toString());
             m.putInt("level", entry.getValue());
-            masteryList.add(m);
+            proficiencyList.add(m);
         }
-        tag.put("mastery_list", masteryList);
+        tag.put("proficiency_list", proficiencyList);
 
         ListTag patternList = new ListTag();
         for (var entry : attackPatterns.entrySet()) {
@@ -202,7 +231,14 @@ public class SpellData implements ISpellData {
             idxList.add(it);
         }
         tag.put("attack_pattern_index", idxList);
+        ListTag activeList = new ListTag();
+        for (ResourceLocation rl : activeSpells) {
+            activeList.add(StringTag.valueOf(rl.toString()));
+        }
+        tag.put("active_spells", activeList);
+
         return tag;
+
     }
 
     @Override
@@ -229,16 +265,16 @@ public class SpellData implements ISpellData {
         }
 
 
-        // ★ ここ修正：mastery を読みに行く
-        mastery.clear();
-        if (tag.contains("mastery_list", Tag.TAG_LIST)) {
-            ListTag masteryList = tag.getList("mastery_list", Tag.TAG_COMPOUND);
-            for (int i = 0; i < masteryList.size(); i++) {
-                CompoundTag m = masteryList.getCompound(i);
+        // ★ ここ修正：proficiency を読みに行く
+        proficiency.clear();
+        if (tag.contains("proficiency_list", Tag.TAG_LIST)) {
+            ListTag proficiencyList = tag.getList("proficiency_list", Tag.TAG_COMPOUND);
+            for (int i = 0; i < proficiencyList.size(); i++) {
+                CompoundTag m = proficiencyList.getCompound(i);
                 ResourceLocation rl = ResourceLocation.tryParse(m.getString("id"));
                 int level = m.getInt("level");
                 if (rl != null) {
-                    mastery.put(rl, level);
+                    proficiency.put(rl, level);
                 }
             }
         }
@@ -289,6 +325,14 @@ public class SpellData implements ISpellData {
                 if (spellId != null) {
                     attackPatternIndex.put(spellId, Math.max(0, idx));
                 }
+            }
+        }
+        activeSpells.clear();
+        if (tag.contains("active_spells", Tag.TAG_LIST)) {
+            ListTag activeList = tag.getList("active_spells", Tag.TAG_STRING);
+            for (int i = 0; i < activeList.size(); i++) {
+                ResourceLocation rl = ResourceLocation.tryParse(activeList.getString(i));
+                if (rl != null) activeSpells.add(rl);
             }
         }
     }

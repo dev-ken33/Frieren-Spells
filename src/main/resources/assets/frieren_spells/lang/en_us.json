@@ -1,20 +1,34 @@
 {
-  "item.frieren_spells.frieren_staff": "Frieren's Staff",
-  "item.frieren_spells.fern_staff": "Fern's Staff",
+  "item.frieren_spells.frieren_staff": "Frieren Staff",
+  "item.frieren_spells.fern_staff": "Fern Staff",
+  "item.frieren_spells.apprentice_staff": "Apprentice Staff",
   "item.frieren_spells.frieren_spawn_egg": "Frieren Spawn Egg",
   "item.frieren_spells.fern_spawn_egg": "Fern Spawn Egg",
+  "item.frieren_spells.ubel_spawn_egg": "Übel Spawn Egg",
   "item.frieren_spells.spellbook.zoltraak": "Spellbook of Zoltraak",
   "item.frieren_spells.spellbook.volzanbel": "Spellbook of Volzanbel",
   "item.frieren_spells.spellbook.juddrazilm": "Spellbook of Juddrazilm",
+  "item.frieren_spells.spellbook.reelseiden": "Spellbook of Reelseiden",
+  "item.frieren_spells.spellbook.defensive_magic": "Spellbook of Defensive Magic",
+  "item.frieren_spells.spellbook.flight_magic": "Spellbook of Flight Magic",
   "item.frieren_spells.researching_table": "Researching Table",
   "item.frieren_spells.scrap_of_wisdom": "Scrap of Wisdom",
   "item.frieren_spells.page_of_wisdom": "Page of Wisdom",
   "item.frieren_spells.tome_of_wisdom": "Tome of Wisdom",
 
+  "spell_type.frieren_spells.combat": "Combat Spell",
+  "spell_type.frieren_spells.support": "Support Spell",
+  "spell_type.frieren_spells.demon": "Demon Spell",
+  "spell_type.frieren_spells.goddess": "Goddess Spell",
+  "spell_type.frieren_spells.folk": "Folk Spell",
+
+  "tooltip.frieren_spells.proficiency": "Proficiency: %s / %s",
+
   "block.frieren_spells.researching_table": "Researching Table",
 
   "entity.frieren_spells.frieren": "Frieren",
   "entity.frieren_spells.fern": "Fern",
+  "entity.frieren_spells.ubel": "Übel",
 
   "itemGroup.frieren_spells": "Frieren Spells",
 
@@ -32,6 +46,27 @@
   "spell.frieren_spells.reelseiden.name": "Reelseiden",
   "spell.frieren_spells.reelseiden.desc": "A spell that can cut through pretty much anything.",
 
+  "spell.frieren_spells.defensive_magic.name": "Defensive Magic",
+  "spell.frieren_spells.defensive_magic.desc": "A magic that generates a defensive barrier",
+
+  "spell.frieren_spells.flight_magic.name": "Flight Magic",
+  "spell.frieren_spells.flight_magic.desc": "A magic that enables flight",
+
+  "screen.frieren_spells.job_select.mage": "Mage",
+  "screen.frieren_spells.job_select.mage.desc": "",
+
+  "screen.frieren_spells.job_select.warrior": "Warrior",
+  "screen.frieren_spells.job_select.warrior.desc": "",
+
+  "screen.frieren_spells.job_select.priest": "Priest",
+  "screen.frieren_spells.job_select.priest.desc": "",
+
+  "screen.frieren_spells.job_select.hero": "Hero",
+  "screen.frieren_spells.job_select.hero.desc": "",
+
+  "screen.frieren_spells.job_select.none": "None",
+  "screen.frieren_spells.job_select.none.desc": "",
+
   "attack_pattern.frieren_spells.single_shot": "Single Shot",
   "attack_pattern.frieren_spells.multi_shot": "Multi Shot",
   "attack_pattern.frieren_spells.burst_shot": "Burst Shot",
@@ -45,19 +80,27 @@
   "attack_pattern.frieren_spells.forward": "Forward",
 
 
-  "message.frieren_spells.no_mana_manipulation_talent": "You don't know any mana manipulations",
-  "message.frieren_spells.mana_manipulation_switched": "Mana Manipulation: %s",
-
   "mana_manipulation.frieren_spells.detection": "Mana Detection",
+  "mana_manipulation.frieren_spells.restriction": "Mana Restriction",
+  "mana_manipulation.frieren_spells.concealment": "Mana Concealment",
+  "mana_manipulation.frieren_spells.reinforcement": "Mana Reinforcement",
+  "mana_manipulation.frieren_spells.mana_shield": "Mana Shield",
 
   "screen.frieren_spells.race_select": "Race Selector",
+  "screen.frieren_spells.job_select": "Job Selector",
 
   "screen.frieren_spells.info_main": "Main",
   "screen.frieren_spells.info_main_player": "Player: %s",
   "screen.frieren_spells.info_main_race": "Race: %s",
+  "screen.frieren_spells.info_main_job": "Job: %s",
+  "screen.frieren_spells.info_main_magic_magic_attack": "Magic Attack: %s",
+  "screen.frieren_spells.info_main_magic_magic_defense": "Magic Defense: %s",
+  "screen.frieren_spells.info_main_magic_magic_regen": "Mana Regen: %s/s",
   "screen.frieren_spells.info_main_level": "Mage Level: %s/%s",
   "screen.frieren_spells.info_main_xp": "Exp to Next Level: %s",
 
+  "screen.frieren_spells.info_main_proficiency": " Proficiency %s",
+  "screen.frieren_spells.info_main_equipped_title": "[ Equipped Spells ]",
   "screen.frieren_spells.race_select.human": "Human",
   "screen.frieren_spells.race_select.human.desc": "The race who lives today.",
 
@@ -67,9 +110,27 @@
   "screen.frieren_spells.race_select.demon": "Demon",
   "screen.frieren_spells.race_select.demon.desc": "The monsters who speak human language.",
 
+  "screen.frieren_spells.race_select.dwarf": "Dwarf",
+  "screen.frieren_spells.race_select.dwarf.desc": "The race with a strong physique and spiric.",
+
+  "screen.frieren_spells.race_select.none": "None",
+  "screen.frieren_spells.race_select.none.desc": "Unselected",
+
   "screen.frieren_spells.player_overlay_mana": "Mana: %s / %s",
-  "screen.frieren_spells.player_overlay_spell": "Spell: %s",
+  "screen.frieren_spells.player_overlay_attack_spell": "Attack Spell: %s",
+  "screen.frieren_spells.player_overlay_support_spell": "Support Spell: %s",
+  "screen.frieren_spells.player_overlay_folk_spell": "Folk Spell:",
   "screen.frieren_spells.player_overlay_attack_pattern": "Attack Pattern: %s",
+  "screen.frieren_spells.player_overlay_support_cost": "%s (%s, %smana/s)",
+  "screen.frieren_spells.player_overlay_folk_cost": "%s (%s)",
+  "screen.frieren_spells.player_overlay_state_on": "[ON]",
+  "screen.frieren_spells.player_overlay_state_off": "[OFF]",
+
+  "screen.frieren_spells.player_overlay_manipulation_on": "%s [ON]",
+  "screen.frieren_spells.player_overlay_manipulation_off": "%s [OFF]",
+
+  "screen.frieren_spells.player_overlay_stamina": "Stamina: %s / %s",
+
 
   "screen.frieren_spells.player_overlay_casting": "Casting: %ss",
   "screen.frieren_spells.player_overlay_cast": "Cast OK!",
@@ -85,9 +146,26 @@
   "key.frieren_spells.open_info": "Open Spell Info",
   "key.frieren_spells.cast_spell": "Cast Spell",
   "key.frieren_spells.spell_wheel": "Open Spell Wheel",
-  "key.frieren_spells.attack_pattern": "Change Attack Pattern",
+  "key.frieren_spells.attack_pattern_switch": "Switch Attack Pattern / Support Spell / Folk Spell",
+  "key.frieren_spells.magic_type_switch": "Switch Magic Type",
   "key.frieren_spells.defensive_magic": "Deploy Defensive Magic",
+  "key.frieren_spells.mana_manipulation_switch": "Switch Mana Manipulation",
+  "key.frieren_spells.mana_manipulation_toggle": "Toggle Mana Manipulation",
 
-  "msg.frieren_spells.learn_spell": "You learned %s!",
-  "msg.frieren_spells.already_learned": "You already learned %s!"
+  "msg.frieren_spells.learn_spell": "You learned Mastery %s %s!",
+  "msg.frieren_spells.already_learned": "You already learned %s!",
+  "msg.frieren_spells.require_mage": "Only Mages can learn this spellbook.",
+  "msg.frieren_spells.require_priest": "Only Priests can learn Goddess magic spells.",
+  "msg.frieren_spells.require_demon_race": "Only Demons can learn Demon magic spells.",
+  "msg.frieren_spells.levelup": "You leveled up to Mage Lv.%s!",
+  "msg.frieren_spells.earned_xp": "Mage XP +%sXP",
+
+  "msg.frieren_spells.no_staffs": "You need any staff",
+  "msg.frieren_spells.no_assigned": "Spells aren't assigned",
+  "msg.frieren_spells.no_mana": "You're out of mana...",
+  "msg.frieren_spells.on_cooldown": "You're on cooldown",
+  "msg.frieren_spells.already_casting": "You're already casting",
+
+
+  "msg.frieren_spells.mana_manipulation_cancel": "%s has been cancelled. "
 }

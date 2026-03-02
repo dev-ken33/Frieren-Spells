@@ -4,6 +4,7 @@ import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.entity.mobs.fern.FernEntity;
 import dev.ken.frieren_spells.entity.mobs.frieren.FrierenEntity;
 
+import dev.ken.frieren_spells.entity.mobs.ubel.UbelEntity;
 import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicEntity;
 import dev.ken.frieren_spells.entity.spells.magic_circle.MagicCircleEntity;
 import dev.ken.frieren_spells.entity.spells.zoltraak.ZoltraakEntity;
@@ -30,14 +31,20 @@ public class ModEntities {
             ENTITY_TYPES.register("frieren", () -> EntityType.Builder.of(FrierenEntity::new,
                     MobCategory.CREATURE)
                     .sized(0.6f, 1.8f)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(128)
                     .build(Main.MODID + ":frieren"));
     public static final RegistryObject<EntityType<FernEntity>> FERN  =
             ENTITY_TYPES.register("fern", () -> EntityType.Builder.of(FernEntity::new,
                     MobCategory.CREATURE)
                     .sized(0.6f, 1.8f)
-                    .clientTrackingRange(64)
+                    .clientTrackingRange(128)
                     .build(Main.MODID + ":fern"));
+    public static final RegistryObject<EntityType<UbelEntity>> UBEL =
+            ENTITY_TYPES.register("ubel",()->EntityType.Builder.of(UbelEntity::new,
+                    MobCategory.CREATURE)
+                    .sized(0.6f,1.8f)
+                    .clientTrackingRange(128)
+                    .build(Main.MODID + ":ubel"));
     public static final RegistryObject<EntityType<MagicCircleEntity>> MAGIC_CIRCLE =
             ENTITY_TYPES.register("magic_circle", () ->
                     EntityType.Builder.of(MagicCircleEntity::new, MobCategory.MISC)
@@ -55,7 +62,7 @@ public class ModEntities {
             );
     public static final RegistryObject<EntityType<DefensiveMagicEntity>> DEFENSIVE_MAGIC =
             ENTITY_TYPES.register("defensive_magic", () ->
-                    EntityType.Builder.<DefensiveMagicEntity>of(DefensiveMagicEntity::new, MobCategory.MISC)
+                    EntityType.Builder.of(DefensiveMagicEntity::new, MobCategory.MISC)
                             .sized(1.2f, 1.2f)
                             .setTrackingRange(64)
                             .setUpdateInterval(1)
@@ -68,6 +75,7 @@ public class ModEntities {
     public static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(FRIEREN.get(), FrierenEntity.createAttributes().build());
         event.put(FERN.get(), FernEntity.createAttributes().build());
+        event.put(UBEL.get(),UbelEntity.createAttributes().build());
     }
     }
 

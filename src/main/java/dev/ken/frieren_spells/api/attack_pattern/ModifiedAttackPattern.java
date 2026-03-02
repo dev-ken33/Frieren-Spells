@@ -1,6 +1,6 @@
 package dev.ken.frieren_spells.api.attack_pattern;
 
-import dev.ken.frieren_spells.api.spell.AbstractSpell;
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -41,17 +41,17 @@ public class ModifiedAttackPattern extends AbstractAttackPattern {
 
     // Spell 全体の値に対してさらに modifier 分の倍率を掛ける場合用のヘルパー
 
-    public int applyMana(AbstractSpell spell, int spellLevel, int currentCost) {
+    public int applyMana(AbstractAttackSpell spell, int spellLevel, int currentCost) {
         int base = (currentCost > 0) ? currentCost : spell.getManaCost(spellLevel);
         return Math.round(base * manaMultiplier);
     }
 
-    public int applyCooldown(AbstractSpell spell, int currentCooldown) {
+    public int applyCooldown(AbstractAttackSpell spell, int currentCooldown) {
         int base = (currentCooldown > 0) ? currentCooldown : spell.getCooldown();
         return Math.round(base * cooldownMultiplier);
     }
 
-    public int applyCastTime(AbstractSpell spell, int currentCastTime) {
+    public int applyCastTime(AbstractAttackSpell spell, int currentCastTime) {
         int base = (currentCastTime > 0) ? currentCastTime : spell.getCastTime();
         return Math.round(base * castTimeMultiplier);
     }

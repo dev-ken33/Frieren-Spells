@@ -10,6 +10,7 @@ import net.minecraft.util.Mth;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.PacketDistributor;
 
+import java.util.HashMap;
 import java.util.function.Supplier;
 
 public record AssignSpellC2S(int slot, ResourceLocation idOrNull, boolean isClear, int swapWith) {
@@ -83,10 +84,14 @@ public record AssignSpellC2S(int slot, ResourceLocation idOrNull, boolean isClea
                         cap.getSelectedSpell(2), cap.getSelectedSpell(3)
                 };
                 int cur = cap.getCurrentSlot();
+                var proficiency = new HashMap<ResourceLocation, Integer>();
+                for (ResourceLocation rl : learned) {
+                    proficiency.put(rl, cap.getProficiency(rl));
+                }
 
                 ModNet.CHANNEL.send(
                         PacketDistributor.PLAYER.with(() -> sp),
-                        new SyncSpellDataS2C(learned, sel, cur)
+                        new SyncSpellDataS2C(learned, sel, cur,proficiency)
                 );
             });
         });

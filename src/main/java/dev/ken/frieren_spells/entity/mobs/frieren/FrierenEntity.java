@@ -1,35 +1,37 @@
 package dev.ken.frieren_spells.entity.mobs.frieren;
 
+import dev.ken.frieren_spells.api.caps.mana_manipulation.ManaManipulationProvider;
+import dev.ken.frieren_spells.api.caps.status.IStatusData;
+import dev.ken.frieren_spells.api.caps.status.RaceType;
+import dev.ken.frieren_spells.api.caps.status.StatusProvider;
 import dev.ken.frieren_spells.api.entity.AbstractMageEntity;
-import dev.ken.frieren_spells.api.entity.IMageEntity;
+import dev.ken.frieren_spells.api.mana_manipulation.ManipulationRegistry;
+import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.entity.ModEntities;
-
 import dev.ken.frieren_spells.entity.goals.MageGoal;
-import dev.ken.frieren_spells.entity.mobs.fern.FernAI;
 import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicEntity;
 import dev.ken.frieren_spells.entity.spells.zoltraak.ZoltraakEntity;
-import dev.ken.frieren_spells.spell.zoltraak.BurstShotHandler;
-import net.minecraft.core.particles.ParticleTypes;
+import dev.ken.frieren_spells.sound.ModSounds;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.LookControl;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
-import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.core.animatable.GeoAnimatable;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.core.animation.AnimationController;
@@ -37,21 +39,21 @@ import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-public class FrierenEntity extends AbstractMageEntity implements GeoEntity{
+import java.util.List;
 
-    public static final int ZOLTRAAK_COOLDOWN_TICKS = 40;
-    public static final int BURST_SHOT_MAX_TICKS = 10;
-    private LivingEntity burstTarget = null;
-
-    public final TargetingConditions targetingConditions =
-            TargetingConditions.forCombat().range(60.0);
+public class FrierenEntity extends AbstractMageEntity implements GeoEntity {
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
-    private int burstTicksRemaining = 0;
 
-    public FrierenEntity(EntityType<? extends AbstractMageEntity> entityType, Level level) {
-        super(entityType, level);
-        this.setMana(this.getMaxMana());
+    // AI管理用のバースト状態（AI側のパターン実行フラグと同期させるために最小限維持）
+    private int burstTicksRemaining = 0;
+    private LivingEntity burstTarget = null;
+
+    public final TargetingConditions targetingConditions = TargetingConditions.forCombat().range(40.0);
+
+    public FrierenEntity(EntityType<? extends PathfinderMob> type, Level level) {
+        super(type, level);
+        this.xpReward = 50;
         this.lookControl = new LookControl(this) {
             @Override
             public void setLookAt(double x, double y, double z, float yMaxRotSpeed, float xMaxRotAngle) {
@@ -68,199 +70,168 @@ public class FrierenEntity extends AbstractMageEntity implements GeoEntity{
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(0, new FloatGoal(this));
-        FrierenAI frierenAI = new FrierenAI(this, 500f, 0.2f, 40.0);
-        goalSelector.addGoal(1, new MageGoal<>(this, frierenAI));
-        goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.0D, true));
+        this.goalSelector.addGoal(0, new FloatGoal(this));
+
+        // パターンベースのAIを登録
+        FrierenAI frierenAI = new FrierenAI(this, 10000.0F, 10.0F, 50.0);
+        this.goalSelector.addGoal(1, new MageGoal<>(this, frierenAI));
+
+        this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0D));
+        this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
+
+        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(
-                this, Zombie.class, 10, true, false,
-                LivingEntity::isAlive // ★生きている個体のみを狙う条件を追加
-        ));
-        goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0D));
-        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 16.0F));
-        targetSelector.addGoal(1, new HurtByTargetGoal(this));
+                this, LivingEntity.class, 10, true, false,
+                this::shouldAttack //
+        ) );
     }
 
     @Override
     public void aiStep() {
         super.aiStep();
-        LivingEntity target = this.getTarget();
-        if (target != null) {
-            // 常にターゲットを凝視させる（体も頭も同期）
-            this.getLookControl().setLookAt(target, 30.0F, 30.0F);
-            this.yBodyRot = this.getYHeadRot(); // 体を頭に向かせる
-        }
+        if (!this.level().isClientSide) {
+            this.getCapability(ManaManipulationProvider.CAP).ifPresent(cap -> {
+                cap.tick(this);
+                LivingEntity target = this.getTarget();
 
-        // 連射ロジックの実行
-        if (burstTicksRemaining > 0 && burstTarget != null && burstTarget.isAlive()) {
-            if (burstTicksRemaining % 2 == 0) { // 2ティックに1発（秒間10発）
-                performBurstShotTick();
+                // 隠密・制限の自動切り替え
+                boolean isIdle = (target == null || !target.isAlive());
+                cap.setEffectActive(ManipulationRegistry.CONCEALMENT.get(), isIdle, this);
+                cap.setEffectActive(ManipulationRegistry.RESTRICTION.get(), isIdle, this);
+
+                // 身体強化の自動切り替え（詠唱中または接近時）
+                boolean shouldReinforce = !isIdle && (this.isCasting() || this.distanceToSqr(target) < 64.0);
+                cap.setEffectActive(ManipulationRegistry.MANA_REINFORCEMENT.get(), shouldReinforce, this);
+
+                if (!isIdle && this.hasLineOfSight(target)) {
+                    this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+                    this.yBodyRot = this.getYHeadRot();
+                }
+            });
+
+            // バースト（照射）ロジックの更新
+            if (this.burstTicksRemaining > 0) {
+                handleBurstLogic();
             }
-            burstTicksRemaining--;
-        } else {
-            burstTicksRemaining = 0;
-            burstTarget = null;
         }
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return AbstractMageEntity.createAttributes()
-                .add(Attributes.MAX_HEALTH, 100.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.3)
-                .add(Attributes.ATTACK_DAMAGE, 8.0);
-    }
-
-
-    @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<GeoAnimatable>(this, "main", 5, state -> {
-            if (state.isMoving()) {
-                return state.setAndContinue(RawAnimation.begin().thenLoop("animation.mage.walk"));
-            } else {
-                return state.setAndContinue(RawAnimation.begin().thenLoop("animation.mage.idle"));
-            }
-        }));
-        controllers.add(new AnimationController<GeoAnimatable>(this, "attack", 0, state -> PlayState.STOP)
-                .triggerableAnim("animation.mage.cast", RawAnimation.begin().thenPlay("animation.mage.cast")));
-    }
-
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return this.cache;
-    }
-
-
-    // --- IMageEntity 実装 ---
+    // =========================================================
+    // 攻撃アクションの実装 (AIから呼び出される道具箱)
+    // =========================================================
 
     @Override
     public void shootZoltraak(LivingEntity target) {
         if (this.level().isClientSide || target == null) return;
 
-        // フェルンと同じ安定した計算を採用
-        ZoltraakEntity projectile = new ZoltraakEntity(this.level(), this, 2);
+        ZoltraakEntity z = new ZoltraakEntity(this.level(), this, 3); // ダメージ3(int)
+        Vec3 forward = this.getLookAngle().scale(0.5);
+        z.setPos(this.getX() + forward.x, this.getEyeY() + forward.y, this.getZ() + forward.z);
 
-        // 発射位置を少しだけ前に出す（自分のHitboxへの衝突を防ぐ安全策）
-        Vec3 lookAngle = this.getLookAngle();
-        double startX = this.getX() + lookAngle.x * 0.5;
-        double startY = this.getEyeY() - 0.2; // 杖の高さ
-        double startZ = this.getZ() + lookAngle.z * 0.5;
+        Vec3 dir = target.getEyePosition().subtract(this.getEyePosition()).normalize();
+        z.shoot(dir.x, dir.y, dir.z, 2.0f, 0f);
 
-        projectile.setPos(startX, startY, startZ);
-
-        // フェルン式：ターゲットの「目」と自分の「発射位置」の差分でベクトルを作る
-        Vec3 targetPos = target.getEyePosition();
-        Vec3 spawnPos = new Vec3(startX, startY, startZ);
-        Vec3 dir = targetPos.subtract(spawnPos).normalize();
-
-        // 1.5f(速度), 0f(不正確さゼロ)
-        projectile.shoot(dir.x, dir.y, dir.z, 1.5f, 0f);
-
-        this.level().addFreshEntity(projectile);
-
-        // 音とクールダウン
-        this.playSound(SoundEvents.ARROW_SHOOT, 1.0F, 1.2F);
-        this.setZoltraakCooldown(FrierenEntity.ZOLTRAAK_COOLDOWN_TICKS);
+        this.level().addFreshEntity(z);
+        this.playSound(ModSounds.ZOLTRAAK.get(), 1.0F, 0.8F);
+        this.setMana(this.getMana() - 10.0F);
     }
-
 
     @Override
     public void shootMultiZoltraak(LivingEntity target, int count) {
         if (this.level().isClientSide || target == null) return;
 
-        // 1. 発射起点（プレイヤーのcomputeMuzzle相当）
-        Vec3 muzzle = this.getEyePosition(1.0F).add(this.getLookAngle().scale(1.5));
-
-        // 2. ターゲットへの基本方向
+        Vec3 muzzle = this.getEyePosition(1.0F).add(this.getLookAngle().scale(1.2));
         Vec3 baseDir = target.getEyePosition().subtract(muzzle).normalize();
-
-        // 3. 基底ベクトルの作成（ZoltraakSpellのmakeBasis相当）
         Vec3 upRef = Math.abs(baseDir.y) > 0.98 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
         Vec3 right = baseDir.cross(upRef).normalize();
         Vec3 up = right.cross(baseDir).normalize();
 
-        double radius = 1.0; // 魔法陣の大きさに合わせた円の半径
-
         for (int i = 0; i < count; i++) {
-            // 円形に配置するための角度計算
             double angle = (Math.PI * 2.0) * (i / (double) count);
+            Vec3 offset = right.scale(Math.cos(angle) * 1.5).add(up.scale(Math.sin(angle) * 1.5));
 
-            // 円周上のオフセット
-            Vec3 ringOffset = right.scale(Math.cos(angle) * radius)
-                    .add(up.scale(Math.sin(angle) * radius));
-
-            // 各弾の発射位置
-            Vec3 bulletPos = muzzle.add(ringOffset);
-
-            // 各弾の進行方向（少し外側に広がるように味付け）
-            Vec3 dir = baseDir.add(ringOffset.scale(0.1)).normalize();
-
-            ZoltraakEntity z = new ZoltraakEntity(this.level(), this, 2);
-            z.setPos(bulletPos.x, bulletPos.y, bulletPos.z);
-            z.setDeltaMovement(dir.scale(2.5)); // スピード調整
+            ZoltraakEntity z = new ZoltraakEntity(this.level(), this, 3);
+            z.setPos(muzzle.x + offset.x, muzzle.y + offset.y, muzzle.z + offset.z);
+            z.shoot(baseDir.x, baseDir.y, baseDir.z, 2.5F, 0.5F);
             this.level().addFreshEntity(z);
         }
 
-        // 演出
-        this.playSound(SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, 1.0F, 1.2F);
-        this.setZoltraakCooldown(60); // 複射は少しクールダウンを長く
+        this.playSound(ModSounds.ZOLTRAAK.get(), 1.5F, 0.7F);
+        this.setMana(this.getMana() - (10.0F * count));
     }
 
     @Override
-    public void startBurstZoltraak(LivingEntity target, int durationTicks) { // メソッド名と引数を変更
-        if (level().isClientSide) return;
-        this.burstTicksRemaining = durationTicks;
-        this.setZoltraakCooldown(durationTicks + 10);
-    }
-
-    @Override
-    public void deployDefenseMagic(int durationTicks) { // メソッド名と引数を変更
+    public void startBurstZoltraak(LivingEntity target, int durationTicks) {
         if (this.level().isClientSide) return;
+        this.burstTarget = target;
+        this.burstTicksRemaining = durationTicks;
+        this.triggerAnim("attack", "animation.frieren.cast");
+        this.playSound(ModSounds.ZOLTRAAK.get(), 1.2F, 0.5F);
+    }
 
-        DefensiveMagicEntity defensiveMagic = new DefensiveMagicEntity(ModEntities.DEFENSIVE_MAGIC.get(), level());
+    private void handleBurstLogic() {
+        if (burstTarget != null && burstTarget.isAlive() && this.burstTicksRemaining > 0) {
+            if (this.tickCount % 2 == 0) {
+                shootZoltraak(burstTarget); // バースト中も単発射撃メソッドを流用
+            }
+            this.burstTicksRemaining--;
+        } else {
+            this.burstTicksRemaining = 0;
+            this.burstTarget = null;
+        }
+    }
 
-        Vec3 lookVec = this.getLookAngle();
-        defensiveMagic.setPos(this.getX() + lookVec.x * 1.5, this.getEyeY(), this.getZ() + lookVec.z * 1.5);
+    @Override
+    public void deployDefenseMagic(int durationTicks) {
+        if (this.level().isClientSide) return;
+        DefensiveMagicEntity shield = new DefensiveMagicEntity(ModEntities.DEFENSIVE_MAGIC.get(), level());
+        Vec3 look = this.getLookAngle();
+        shield.setPos(this.getX() + look.x * 2.0, this.getEyeY(), this.getZ() + look.z * 2.0);
+        level().addFreshEntity(shield);
 
-        level().addFreshEntity(defensiveMagic);
-
-        this.playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 1.0F);
+        this.playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F);
         this.setDefensiveCooldown(durationTicks);
     }
 
-    // --- 内部ロジック（AbstractMageEntityの抽象メソッドを実装） ---
+    // =========================================================
+    // GeckoLib / パラメータ
+    // =========================================================
 
     @Override
-    public void performBurstShotTick() {
-        // 1. クライアント側や、連射時間が終わっている場合は何もしない
-        if (this.level().isClientSide || this.burstTicksRemaining <= 0) return;
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "main", 5, state -> {
+            String anim = state.isMoving() ? "animation.mage.walk" : "animation.mage.idle";
+            return state.setAndContinue(RawAnimation.begin().thenLoop(anim));
+        }));
 
-        // 2. 現在のターゲットを取得（AIが更新している最新のターゲット）
-        LivingEntity currentTarget = this.getTarget();
-
-        // 3. ターゲットがいない、または既に死んでいる場合は連射を即終了
-        if (currentTarget == null || !currentTarget.isAlive()) {
-            this.burstTicksRemaining = 0;
-            return;
-        }
-
-        // 4. 2ティックごとに実行
-        if (this.tickCount % 2 == 0) {
-            // 重要：'this' ではなく 'currentTarget' を渡す！
-            shootZoltraak(currentTarget);
-
-            // エフェクトと音
-            this.level().addParticle(ParticleTypes.CRIT, this.getX(), this.getEyeY(), this.getZ(), 0.0, 0.0, 0.0);
-            this.playSound(SoundEvents.ARROW_SHOOT, 0.5F, 1.2F);
-        }
-
-        // カウントダウン
-        this.burstTicksRemaining--;
+        controllers.add(new AnimationController<>(this, "attack", 0, state -> PlayState.STOP)
+                .triggerableAnim("animation.frieren.cast", RawAnimation.begin().thenPlay("animation.mage.cast"))
+                .triggerableAnim("animation.frieren.defend", RawAnimation.begin().thenPlay("animation.mage.cast")));
     }
 
-
-    @Override
-    public boolean isBurstShotActive() {
-        return this.burstTicksRemaining > 0;
+    @Override public AnimatableInstanceCache getAnimatableInstanceCache() { return cache; }
+    @Override public RaceType getRaceType() {return RaceType.ELF;}
+    @Override public float getBaseMaxMana() { return 10000.0F; }
+    @Override public float getManaRegen() { return 10.0F; }
+    @Override public float getMagicAttack() { return 5.0f; }
+    @Override public float getMagicDefense() {return 10.0f;}
+    @Override public void setFlying(boolean flying) { this.setNoGravity(flying); }
+    @Override public boolean isBurstShotActive() { return this.burstTicksRemaining > 0; }
+    @Override public boolean isSuppressingMana() {
+        return this.getCapability(ManaManipulationProvider.CAP).map(cap -> cap.isManaActive(ManipulationRegistry.RESTRICTION.get())).orElse(false);
     }
+    @Override public boolean hasReverseDetection() { return true; }
+    @Override public List<ResourceLocation> getLearnedSpells() { return List.of(Main.id("zoltraak")); }
+    @Override public ResourceLocation getCurrentSpellId() { return Main.id("zoltraak"); }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 100.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.25D)
+                .add(Attributes.ATTACK_DAMAGE, 5.0D)
+                .add(Attributes.FOLLOW_RANGE, 40.0D);
+    }
+
+    // 不要なメソッドの空実装
+    @Override public void performBurstShotTick() {}
 }

@@ -1,20 +1,34 @@
 {
   "item.frieren_spells.frieren_staff": "フリーレンの杖",
   "item.frieren_spells.fern_staff": "フェルンの杖",
+  "item.frieren_spells.apprentice_staff": "見習いの杖",
   "item.frieren_spells.frieren_spawn_egg": "フリーレンのスポーンエッグ",
   "item.frieren_spells.fern_spawn_egg": "フェルンのスポーンエッグ",
+  "item.frieren_spells.ubel_spawn_egg": "ユーベルのスポーンエッグ",
   "item.frieren_spells.spellbook.zoltraak": "ゾルトラークの魔導書",
   "item.frieren_spells.spellbook.volzanbel": "ヴォルザンベルの魔導書",
   "item.frieren_spells.spellbook.juddrazilm": "ジュドラジルムの魔導書",
+  "item.frieren_spells.spellbook.reelseiden": "レイルザイデンの魔導書",
+  "item.frieren_spells.spellbook.defensive_magic": "防御魔法の魔導書",
+  "item.frieren_spells.spellbook.flight_magic": "飛行魔法の魔導書",
   "item.frieren_spells.researching_table": "研究台",
   "item.frieren_spells.scrap_of_wisdom": "知恵の断片",
   "item.frieren_spells.page_of_wisdom": "知恵の頁",
   "item.frieren_spells.tome_of_wisdom": "知恵の書",
 
+  "spell_type.frieren_spells.combat": "戦闘魔法",
+  "spell_type.frieren_spells.support": "補助魔法",
+  "spell_type.frieren_spells.demon": "魔族の魔法",
+  "spell_type.frieren_spells.goddess": "女神様の魔法",
+  "spell_type.frieren_spells.folk": "民間魔法",
+
+  "tooltip.frieren_spells.proficiency": "熟練度: %s / %s",
+
   "block.frieren_spells.researching_table" : "研究台",
 
   "entity.frieren_spells.frieren": "フリーレン",
   "entity.frieren_spells.fern": "フェルン",
+  "entity.frieren_spells.ubel": "ユーベル",
 
   "itemGroup.frieren_spells": "Frieren Spells",
 
@@ -32,6 +46,12 @@
   "spell.frieren_spells.reelseiden.name": "レイルザイデン",
   "spell.frieren_spells.reelseiden.desc": "大体なんでも切る魔法",
 
+  "spell.frieren_spells.defensive_magic.name": "防御魔法",
+  "spell.frieren_spells.defensive_magic.desc": "防御のバリアを生成する魔法",
+
+  "spell.frieren_spells.flight_magic.name": "飛行魔法",
+  "spell.frieren_spells.flight_magic.desc": "空を飛ぶことのできる魔法",
+
   "attack_pattern.frieren_spells.single_shot": "単射",
   "attack_pattern.frieren_spells.multi_shot": "複射",
   "attack_pattern.frieren_spells.burst_shot": "連射",
@@ -44,17 +64,26 @@
   "attack_pattern.frieren_spells.high_power": "高火力",
   "attack_pattern.frieren_spells.forward": "前方",
 
-  "message.frieren_spells.no_mana_manipulation_talent": "あなたは魔力操作を習得していないようだ",
-  "message.frieren_spells.mana_manipulation_switched": "魔力操作: %s",
-
-  "mana_manipulation.frieren_spells.detection": "魔力感知",
+  "mana_manipulation.frieren_spells.detection": "魔力探知",
+  "mana_manipulation.frieren_spells.restriction": "魔力制限",
+  "mana_manipulation.frieren_spells.concealment": "魔力隠蔽",
+  "mana_manipulation.frieren_spells.reinforcement": "魔力による身体強化",
+  "mana_manipulation.frieren_spells.mana_shield": "魔力の壁",
 
   "screen.frieren_spells.race_select": "種族セレクター",
+  "screen.frieren_spells.job_select": "職業セレクター",
 
   "screen.frieren_spells.info_main": "メイン",
   "screen.frieren_spells.info_main_player": "プレイヤー: %s",
   "screen.frieren_spells.info_main_race": "種族: %s",
-  "screen.frieren_spells.info_main_level": "レベル: %s/%s",
+  "screen.frieren_spells.info_main_job": "職業: %s",
+  "screen.frieren_spells.info_main_magic_magic_attack": "魔法攻撃力: %s",
+  "screen.frieren_spells.info_main_magic_magic_defense": "魔法防御力: %s",
+  "screen.frieren_spells.info_main_magic_magic_regen": "魔力回復率: %s/s",
+  "screen.frieren_spells.info_main_equipped_title": "§6[ 装備中の魔法 ]",
+  "screen.frieren_spells.info_main_proficiency": " 熟練度 %s",
+
+  "screen.frieren_spells.info_main_level": "魔法レベル: %s/%s",
   "screen.frieren_spells.info_main_xp": "次のレベルまで: %s",
 
   "screen.frieren_spells.race_select.human": "人間",
@@ -66,9 +95,41 @@
   "screen.frieren_spells.race_select.demon": "魔族",
   "screen.frieren_spells.race_select.demon.desc": "言葉を話す魔物",
 
-  "screen.frieren_spells.player_overlay_mana": "魔力: %s / %s",
-  "screen.frieren_spells.player_overlay_spell": "魔法: %s",
-  "screen.frieren_spells.player_overlay_attack_pattern": "攻撃パターン: %s",
+  "screen.frieren_spells.race_select.dwarf": "ドワーフ",
+  "screen.frieren_spells.race_select.dwarf.desc": "強靭な体格と精神を持つ種族",
+
+  "screen.frieren_spells.race_select.none": "なし",
+  "screen.frieren_spells.race_select.none.desc": "未選択",
+
+  "screen.frieren_spells.job_select.mage": "魔法使い",
+  "screen.frieren_spells.job_select.mage.desc": "",
+
+  "screen.frieren_spells.job_select.warrior": "戦士",
+  "screen.frieren_spells.job_select.warrior.desc": "",
+
+  "screen.frieren_spells.job_select.priest": "僧侶",
+  "screen.frieren_spells.job_select.priest.desc": "",
+
+  "screen.frieren_spells.job_select.hero": "勇者",
+  "screen.frieren_spells.job_select.hero.desc": "",
+
+  "screen.frieren_spells.job_select.none": "なし",
+  "screen.frieren_spells.job_select.none.desc": "未選択",
+
+  "screen.frieren_spells.player_overlay_mana": "魔力: %s/%s",
+  "screen.frieren_spells.player_overlay_attack_spell": "攻撃魔法: %s",
+  "screen.frieren_spells.player_overlay_support_spell": "補助魔法: %s",
+  "screen.frieren_spells.player_overlay_folk_spell": "民間魔法:",
+  "screen.frieren_spells.player_overlay_attack_pattern": "攻撃パターン: %s (%s)",
+  "screen.frieren_spells.player_overlay_support_cost": "%s (%s, %smana/s)",
+  "screen.frieren_spells.player_overlay_folk_cost": "%s (%s)",
+  "screen.frieren_spells.player_overlay_state_on": "[ON]",
+  "screen.frieren_spells.player_overlay_state_off": "[OFF]",
+
+  "screen.frieren_spells.player_overlay_manipulation_on": "● %s [ON]",
+  "screen.frieren_spells.player_overlay_manipulation_off": "○ %s [OFF]",
+
+  "screen.frieren_spells.player_overlay_stamina": "スタミナ: %s / %s",
 
   "screen.frieren_spells.player_overlay_casting": "詠唱: %ss",
   "screen.frieren_spells.player_overlay_cast": "詠唱OK!",
@@ -86,9 +147,26 @@
   "key.frieren_spells.open_info": "魔法情報を開く",
   "key.frieren_spells.cast_spell": "魔法を発動する",
   "key.frieren_spells.spell_wheel": "魔法ホイールを開く",
-  "key.frieren_spells.attack_pattern": "攻撃パターンを切り替え",
+  "key.frieren_spells.attack_pattern_switch": "攻撃パターン/補助魔法/民間魔法の切り替え",
+  "key.frieren_spells.magic_type_switch": "魔法タイプの切り替え",
   "key.frieren_spells.defensive_magic": "防御魔法を展開",
+  "key.frieren_spells.mana_manipulation_switch": "魔力操作の切り替え",
+  "key.frieren_spells.mana_manipulation_toggle": "魔力操作を有効にする",
 
-  "msg.frieren_spells.learn_spell": "%sを習得しました！",
-  "msg.frieren_spells.already_learned": "%sは既に習得しています！"
+  "msg.frieren_spells.learn_spell": "熟練度%sの%sを習得しました！",
+  "msg.frieren_spells.already_learned": "%sは既に習得しています！",
+  "msg.frieren_spells.require_mage": "魔法使いのみこの魔導書を習得できます",
+  "msg.frieren_spells.require_priest": "僧侶のみ女神様の魔法を習得できます",
+  "msg.frieren_spells.require_demon_race": "魔族のみ魔族の魔法を習得できます",
+  "msg.frieren_spells.levelup": "魔法レベルがLv.%sに上がった！",
+  "msg.frieren_spells.earned_xp": "魔法経験値 +%sXP",
+
+  "msg.frieren_spells.no_staffs": "発動するには杖が必要です",
+  "msg.frieren_spells.no_assigned": "Iキーで魔法を割り当てください",
+  "msg.frieren_spells.no_mana": "魔力切れだ...",
+  "msg.frieren_spells.on_cooldown": "クールダウン中です",
+  "msg.frieren_spells.already_casting": "既に詠唱中です",
+
+
+  "msg.frieren_spells.mana_manipulation_cancel": "%sは解除された。 "
 }

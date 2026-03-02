@@ -33,7 +33,13 @@ public record ChangeAttackPatternC2S() {
                 var spell = SpellRegistry.get(spellId);
                 if (spell == null) return;
 
-                var bases = spell.getBaseAttacks();
+                // ★ ここに追加！「もし攻撃魔法じゃなかったら、ここで処理を終了する」
+                if (!(spell instanceof dev.ken.frieren_spells.api.spell.AbstractAttackSpell attackSpell)) {
+                    return;
+                }
+
+                // ★ spell の代わりに、安全確認済みの attackSpell を使う
+                var bases = attackSpell.getBaseAttacks();
                 if (bases == null || bases.isEmpty()) return;
 
                 // 次のインデックスへ

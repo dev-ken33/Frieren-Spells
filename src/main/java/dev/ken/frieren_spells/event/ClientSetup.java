@@ -1,5 +1,7 @@
 package dev.ken.frieren_spells.event;
 
+import dev.ken.frieren_spells.entity.mobs.ubel.UbelRenderer;
+import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicModel;
 import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicRenderer;
 import dev.ken.frieren_spells.entity.spells.zoltraak.ZoltraakRenderer;
 import dev.ken.frieren_spells.particle.ModParticles;
@@ -17,13 +19,25 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = Main.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
+
+    // 1. レンダラーの登録 (既存のメソッド)
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers e) {
-        e.registerEntityRenderer(ModEntities.FRIEREN.get(),FrierenRenderer::new);
+        e.registerEntityRenderer(ModEntities.FRIEREN.get(), FrierenRenderer::new);
         e.registerEntityRenderer(ModEntities.FERN.get(), FernRenderer::new);
+        e.registerEntityRenderer(ModEntities.UBEL.get(), UbelRenderer::new);
         e.registerEntityRenderer(ModEntities.MAGIC_CIRCLE.get(), MagicCircleRenderer::new);
         e.registerEntityRenderer(ModEntities.ZOLTRAAK.get(), ZoltraakRenderer::new);
         e.registerEntityRenderer(ModEntities.DEFENSIVE_MAGIC.get(), DefensiveMagicRenderer::new);
+    }
+
+    // 2. モデルレイヤーの定義登録 (★これが無いとクラッシュします)
+    @SubscribeEvent
+    public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions e) {
+        // DefensiveMagicModel に作成した createBodyLayer メソッドを呼び出します
+        e.registerLayerDefinition(DefensiveMagicModel.LAYER_LOCATION, DefensiveMagicModel::createBodyLayer);
+
+        // もし他のモブ（フリーレンやフェルン）もバニラ方式のモデルなら、ここに追加していきます
     }
 
     @SubscribeEvent

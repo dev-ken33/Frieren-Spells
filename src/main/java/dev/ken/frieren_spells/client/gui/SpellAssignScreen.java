@@ -7,7 +7,7 @@ import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.network.ModNet;
 import dev.ken.frieren_spells.network.msg.spell.AssignSpellC2S;
 import dev.ken.frieren_spells.network.msg.spell.RequestSpellDataC2S;
-import dev.ken.frieren_spells.util.ModColors;
+import dev.ken.frieren_spells.util.ColorUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -53,7 +53,16 @@ public class SpellAssignScreen extends Screen {
 
         p.getCapability(SpellProvider.CAP).ifPresent(cap -> {
             spellData = cap;
-            learned   = cap.getLearnedSpells();
+            learned = new ArrayList<>(); // 一旦空にする
+
+            // ★ 覚えている魔法を1つずつチェック
+            for (ResourceLocation id : cap.getLearnedSpells()) {
+                AbstractSpell spell = SpellRegistry.get(id);
+                // ★ 攻撃魔法（杖に割り当てる魔法）だけを追加する！
+                if (spell instanceof AbstractAttackSpell) {
+                    learned.add(id);
+                }
+            }
         });
 
         selectedSlot = -1;
@@ -79,7 +88,7 @@ public class SpellAssignScreen extends Screen {
                 Component.translatable("screen.frieren_spells.assign"),
                 panelX + PADDING - 4,
                 panelY + PADDING + 8,
-                ModColors.INFO,
+                ColorUtil.INFO,
                 true
         );
 
@@ -94,7 +103,7 @@ public class SpellAssignScreen extends Screen {
                 Component.translatable("screen.frieren_spells.learned"),
                 panelX + PANEL_W / 2,
                 learnedTop - 15,
-                ModColors.INFO
+                ColorUtil.INFO
         );
         renderLearnedGrid(
                 g,
@@ -157,7 +166,6 @@ public class SpellAssignScreen extends Screen {
             int mouseX,
             int mouseY
     ) {
-        var learned = spellData.getLearnedSpells();
         int cell   = 20;
         int gap    = 4;
         int cols   = 8;
@@ -220,7 +228,6 @@ public class SpellAssignScreen extends Screen {
         int panelLeft = panelX + PADDING;
         int panelTop  = panelY + 110;
 
-        var learned = spellData != null ? spellData.getLearnedSpells() : List.of();
         int cell = 20;
         int gap  = 4;
         int cols = 8;
@@ -254,7 +261,7 @@ public class SpellAssignScreen extends Screen {
             int y = panelTop + row * (cell + gap);
 
             if (inside(mx, my, x, y, cell, cell)) {
-                ResourceLocation id = (ResourceLocation) learned.get(i);
+                ResourceLocation id = learned.get(i);
                 selectedLearned = id.equals(selectedLearned) ? null : id;
                 return true;
             }
@@ -341,7 +348,7 @@ public class SpellAssignScreen extends Screen {
             }
         }
 
-        ResourceLocation plain = ResourceLocation.fromNamespaceAndPath(
+        ResourceLocation plain = new ResourceLocation(
                 id.getNamespace(),
                 "textures/spell_icons/" + id.getPath() + ".png"
         );
@@ -349,7 +356,7 @@ public class SpellAssignScreen extends Screen {
             return plain;
         }
 
-        return ResourceLocation.fromNamespaceAndPath(
+        return new ResourceLocation(
                 "minecraft",
                 "textures/misc/unknown_pack.png"
         );
@@ -365,7 +372,15 @@ public class SpellAssignScreen extends Screen {
 
         p.getCapability(SpellProvider.CAP).ifPresent(cap -> {
             this.spellData = cap;
-            this.learned = cap.getLearnedSpells();
+            this.learned = new ArrayList<>(); // 一旦空にする
+
+            // ★ ここも init() と同じようにフィルターをかける
+            for (ResourceLocation id : cap.getLearnedSpells()) {
+                AbstractSpell spell = SpellRegistry.get(id);
+                if (spell instanceof AbstractAttackSpell) {
+                    this.learned.add(id);
+                }
+            }
         });
     }
 

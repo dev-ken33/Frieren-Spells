@@ -1,7 +1,8 @@
 package dev.ken.frieren_spells.api.manager;
 
 import dev.ken.frieren_spells.api.caps.status.IStatusData;
-import dev.ken.frieren_spells.api.spell.AbstractSpell;
+import dev.ken.frieren_spells.api.spell.AbstractSpell;           // ★追加
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import dev.ken.frieren_spells.api.caps.spell.ISpellData;
 import dev.ken.frieren_spells.api.attack_pattern.AttackPatternData;
 import dev.ken.frieren_spells.api.attack_pattern.BaseAttackPattern;
@@ -30,6 +31,7 @@ public final class SpellManager {
             List<ResourceLocation> modifierPatternIds
     ) {}
 
+    // ★引数を AbstractSpell に変更
     public static Result computeAll(
             AbstractSpell spell,
             Player player,
@@ -37,9 +39,9 @@ public final class SpellManager {
             IStatusData statusData
     ) {
         ResourceLocation spellId = spell.getId();
-        int masteryLevel = spellData.getMasteryLevel(spellId);
+        int masteryLevel = spellData.getProficiency(spellId);
 
-        // 1) 元のSpell基準値
+        // 1) 元のSpell基準値 (AbstractSpellのメソッドとして取得)
         float baseManaRef = Math.max(1.0f, spell.getManaCost(masteryLevel));
         int baseCastRef = Math.max(1, spell.getCastTime());
         int baseCdRef   = Math.max(1, spell.getCooldown());
@@ -69,41 +71,45 @@ public final class SpellManager {
         float castMul = spellCastMul * mageCastMul;
         float cdMul   = spellCdMul * mageCdMul;
 
-        // 3) AttackPattern計算
-        AttackPatternData ap = spellData.getAttackPattern(spellId);
+        // 3) AttackPattern計算 (★ここから攻撃魔法専用の処理)
         BaseAttackPattern basePattern = null;
         ResourceLocation basePatternId = null;
-
-        if (ap != null && ap.getBasePatternId() != null) {
-            basePattern = findBaseById(spell, ap.getBasePatternId());
-        } else {
-            int idx = spellData.getAttackPatternIndex(spellId);
-            basePattern = findBaseByIndex(spell, idx);
-        }
-
-        if (basePattern != null) {
-            basePatternId = basePattern.getId();
-
-            float manaByPattern = Math.max(1.0f, basePattern.computeManaCost(spell, masteryLevel));
-            int castByPattern = Math.max(1, basePattern.computeCastTime(spell));
-            int cdByPattern   = Math.max(1, basePattern.computeCooldown(spell));
-
-            manaMul *= (manaByPattern / baseManaRef);
-            castMul *= (castByPattern / (float) baseCastRef);
-            cdMul   *= (cdByPattern   / (float) baseCdRef);
-        }
-
         List<ResourceLocation> modifierIds = new ArrayList<>();
-        if (ap != null && basePattern != null && basePattern.allowModifiers()) {
-            for (ResourceLocation mid : ap.getModifierPatternIds()) {
-                if (mid == null) continue;
-                ModifiedAttackPattern mod = findModifierById(spell, mid);
-                if (mod == null) continue;
 
-                modifierIds.add(mod.getId());
-                manaMul *= mod.getManaMul();
-                castMul *= mod.getCastTimeMul();
-                cdMul   *= mod.getCooldownMul();
+        // ★もしこの魔法が「攻撃魔法」だったら、パターンの補正も計算する
+        if (spell instanceof AbstractAttackSpell attackSpell) {
+            AttackPatternData ap = spellData.getAttackPattern(spellId);
+
+            if (ap != null && ap.getBasePatternId() != null) {
+                basePattern = findBaseById(attackSpell, ap.getBasePatternId());
+            } else {
+                int idx = spellData.getAttackPatternIndex(spellId);
+                basePattern = findBaseByIndex(attackSpell, idx);
+            }
+
+            if (basePattern != null) {
+                basePatternId = basePattern.getId();
+
+                float manaByPattern = Math.max(1.0f, basePattern.computeManaCost(attackSpell, masteryLevel));
+                int castByPattern = Math.max(1, basePattern.computeCastTime(attackSpell));
+                int cdByPattern   = Math.max(1, basePattern.computeCooldown(attackSpell));
+
+                manaMul *= (manaByPattern / baseManaRef);
+                castMul *= (castByPattern / (float) baseCastRef);
+                cdMul   *= (cdByPattern   / (float) baseCdRef);
+            }
+
+            if (ap != null && basePattern != null && basePattern.allowModifiers()) {
+                for (ResourceLocation mid : ap.getModifierPatternIds()) {
+                    if (mid == null) continue;
+                    ModifiedAttackPattern mod = findModifierById(attackSpell, mid);
+                    if (mod == null) continue;
+
+                    modifierIds.add(mod.getId());
+                    manaMul *= mod.getManaMul();
+                    castMul *= mod.getCastTimeMul();
+                    cdMul   *= mod.getCooldownMul();
+                }
             }
         }
 
@@ -115,7 +121,7 @@ public final class SpellManager {
         return new Result(finalMana, finalCast, finalCd, spellId, basePatternId, modifierIds);
     }
 
-    // --- 互換API ---
+    // --- 互換API --- (★ここも AbstractSpell に変更)
     public static float calculateManaCost(AbstractSpell spell, Player player, ISpellData spellData, IStatusData statusData) {
         return computeAll(spell, player, spellData, statusData).manaCost();
     }
@@ -128,8 +134,8 @@ public final class SpellManager {
         return computeAll(spell, null, spellData, statusData).cooldown();
     }
 
-    // --- 内部検索メソッド群 ---
-    private static BaseAttackPattern findBaseById(AbstractSpell spell, ResourceLocation id) {
+    // --- 内部検索メソッド群 --- (★ここは攻撃魔法専用なのでそのまま)
+    private static BaseAttackPattern findBaseById(AbstractAttackSpell spell, ResourceLocation id) {
         var basesRaw = spell.getBaseAttacks();
         if (basesRaw == null) return null;
         for (Object o : basesRaw) {
@@ -138,7 +144,7 @@ public final class SpellManager {
         return null;
     }
 
-    private static BaseAttackPattern findBaseByIndex(AbstractSpell spell, int idx) {
+    private static BaseAttackPattern findBaseByIndex(AbstractAttackSpell spell, int idx) {
         var basesRaw = spell.getBaseAttacks();
         if (basesRaw == null || basesRaw.isEmpty()) return null;
         int i = Mth.positiveModulo(idx, basesRaw.size());
@@ -146,7 +152,7 @@ public final class SpellManager {
         return (o instanceof BaseAttackPattern b) ? b : null;
     }
 
-    private static ModifiedAttackPattern findModifierById(AbstractSpell spell, ResourceLocation id) {
+    private static ModifiedAttackPattern findModifierById(AbstractAttackSpell spell, ResourceLocation id) {
         var modsRaw = spell.getModifiedAttacks();
         if (modsRaw == null) return null;
         for (Object o : modsRaw) {

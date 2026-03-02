@@ -2,7 +2,7 @@
   "format_version": "1.9.0",
   "texture_size": [32, 32],
   "textures": {
-    "0": "frieren_spells:item/spellbook"
+    "0": "frieren_spells:item/spellbook_attack"
   },
   "elements": [
     {

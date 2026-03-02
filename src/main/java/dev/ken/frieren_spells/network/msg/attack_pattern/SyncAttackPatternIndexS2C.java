@@ -1,7 +1,9 @@
 // SyncAttackPatternIndexS2C.java
 package dev.ken.frieren_spells.network.msg.attack_pattern;
 
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.api.spell.client.ClientAttackPatternState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkEvent;
@@ -20,7 +22,17 @@ public record SyncAttackPatternIndexS2C(ResourceLocation spellId, int idx) {
     }
 
     public static void handle(SyncAttackPatternIndexS2C msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> ClientAttackPatternState.set(msg.spellId(), msg.idx()));
+        ctx.get().enqueueWork(() -> {
+            // 1. キャッシュを更新
+            ClientAttackPatternState.set(msg.spellId(), msg.idx());
+
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                mc.player.getCapability(SpellProvider.CAP).ifPresent(cap -> {
+                    cap.setAttackPatternIndex(msg.spellId(), msg.idx());
+                });
+            }
+        });
         ctx.get().setPacketHandled(true);
     }
 }

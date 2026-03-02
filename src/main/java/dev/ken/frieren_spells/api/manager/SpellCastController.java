@@ -2,8 +2,9 @@ package dev.ken.frieren_spells.api.manager;
 
 import dev.ken.frieren_spells.api.caps.status.IStatusData; // 統合データを使用
 import dev.ken.frieren_spells.api.caps.status.StatusProvider;
-import dev.ken.frieren_spells.api.spell.AbstractSpell;
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import dev.ken.frieren_spells.api.caps.spell.ISpellData;
+import dev.ken.frieren_spells.api.spell.AbstractSpell;
 import dev.ken.frieren_spells.network.ModNet;
 import dev.ken.frieren_spells.network.msg.spell.SyncSpellStateS2C;
 import net.minecraft.resources.ResourceLocation;
@@ -65,7 +66,7 @@ public final class SpellCastController {
         int castTime = r.castTime();
         int cooldown = r.cooldown();
 
-        int spellLevel = spellData.getMasteryLevel(spellId);
+        int spellLevel = spellData.getProficiency(spellId);
 
         // statusData から現在のマナを取得してチェック
         if (statusData.getMana() < manaCost) return CastFailReason.NOT_ENOUGH_MANA;

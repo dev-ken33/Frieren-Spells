@@ -27,10 +27,8 @@ public class RaceSelectScreen extends Screen {
     private static final int PANEL_W = 320, PANEL_H = 220;
     private static final int PANEL_TEX_W = 256, PANEL_TEX_H = 256;
 
-    private static final int BTN_TEX_W = 48, BTN_TEX_H = 32;
+    private static final int BTN_TEX_W = 80, BTN_TEX_H = 32;
     private static final int TILE = 16;
-
-
 
     private record RaceEntry(int id, int col, Component name, Component desc) {
     }
@@ -39,20 +37,27 @@ public class RaceSelectScreen extends Screen {
             new RaceEntry(0, 0,
                     Component.translatable("screen.frieren_spells.race_select.human"),
                     Component.translatable("screen.frieren_spells.race_select.human.desc")),
-           // new RaceEntry(1, 1,
-             //       Component.translatable("screen.frieren_spells.race_select.elf"),
-               //     Component.translatable("screen.frieren_spells.race_select.elf.desc")),
+            new RaceEntry(1, 1,
+                    Component.translatable("screen.frieren_spells.race_select.elf"),
+                    Component.translatable("screen.frieren_spells.race_select.elf.desc")),
             new RaceEntry(2, 2,
                     Component.translatable("screen.frieren_spells.race_select.demon"),
-                    Component.translatable("screen.frieren_spells.race_select.demon.desc"))
+                    Component.translatable("screen.frieren_spells.race_select.demon.desc")),
+            new RaceEntry(3, 3,
+                    Component.translatable("screen.frieren_spells.race_select.dwarf"),
+                    Component.translatable("screen.frieren_spells.race_select.dwarf.desc")),
+            // 【追加】未選択ボタン (ID:4, テクスチャ列:4)
+            new RaceEntry(4, 4,
+                    Component.translatable("screen.frieren_spells.race_select.none"),
+                    Component.translatable("screen.frieren_spells.race_select.none.desc"))
     );
 
-    private static class HitRect {
-        final int x, y, w, h;
-        final RaceEntry race;
-        HitRect(int x, int y, int w, int h, RaceEntry r) { this.x=x; this.y=y; this.w=w; this.h=h; this.race=r; }
-        boolean contains(double mx, double my){ return mx>=x && my>=y && mx<x+w && my<y+h; }
+    private record HitRect(int x, int y, int w, int h, RaceEntry race) {
+        boolean contains(double mx, double my) {
+            return mx >= x && my >= y && mx < x + w && my < y + h;
+        }
     }
+
     private final List<HitRect> onSelect = new ArrayList<>();
 
     public static void open() {
@@ -66,36 +71,76 @@ public class RaceSelectScreen extends Screen {
 
     @Override
     public void resize(@NotNull Minecraft mc, int w, int h) {
-        super.resize(mc, w, h); // ← これで width/height が正しく更新されます
+        super.resize(mc, w, h);
         build();
     }
+
     private void build() {
         onSelect.clear();
         int x0 = (this.width - PANEL_W) / 2;
         int y0 = (this.height - PANEL_H) / 2;
 
-        int pad = 16;
-        int titleH = 18;
-
         int btnSize = 40; // 表示サイズ
-        int gap = 60;
 
-        int totalW = races.size() * btnSize + (races.size()-1) * gap;
-        int bx = x0 + (PANEL_W - totalW) / 2;
-        int by = y0 + pad + titleH + 6;
+        // パネル中央の座標（これを「未選択」の基準にします）
+        int centerX = x0 + (PANEL_W / 2);
+        // テキストの下敷きにならないよう、全体の中央を少しだけ上にずらす
+        int centerY = y0 + (PANEL_H / 2) - 15;
+
+        // 中央からの距離（重ならないように少し広めにとります）
+        int offsetX = 80; // 左右への広がり
+        int offsetY = 50; // 上下への広がり
+
+        // 5つの配置ポイントを計算
+        int leftX   = centerX - offsetX - (btnSize / 2);
+        int rightX  = centerX + offsetX - (btnSize / 2);
+        int topY    = centerY - offsetY - (btnSize / 2);
+        int bottomY = centerY + offsetY - (btnSize / 2);
+
+        // 未選択はど真ん中
+        int noneX   = centerX - (btnSize / 2);
+        int noneY   = centerY - (btnSize / 2);
 
         for (RaceEntry r : races) {
+            int bx = 0, by = 0;
+
+            by = switch (r.id()) {
+                case 0 -> { // 人間 (左上)
+                    bx = leftX;
+                    yield topY;
+                }
+                case 1 -> { // エルフ (右上)
+                    bx = rightX;
+                    yield topY;
+                }
+                case 2 -> { // 魔族 (右下)
+                    bx = rightX;
+                    yield bottomY;
+                }
+                case 3 -> { // ドワーフ (左下)
+                    bx = leftX;
+                    yield bottomY;
+                }
+                case 4 -> { // 未選択 (ど真ん中！)
+                    bx = noneX;
+                    yield noneY;
+                }
+                default -> by;
+            };
+
             onSelect.add(new HitRect(bx, by, btnSize, btnSize, r));
-            bx += btnSize + gap;
         }
     }
 
-    /** 選択確定 → サーバ送信 → 画面を閉じる */
+    /** 選択確定 → サーバ送信 → 分岐処理 */
     private void choose(int raceId) {
         if (chosen) return;
         chosen = true;
-        ModNet.CHANNEL.sendToServer(new ChooseRaceC2S(raceId));
-        onClose();
+        if (raceId == 4) {
+            super.onClose();
+        }else {
+            ModNet.CHANNEL.sendToServer(new ChooseRaceC2S(raceId));
+        }
     }
 
     @Override
@@ -114,7 +159,6 @@ public class RaceSelectScreen extends Screen {
                 PANEL_TEX_W, PANEL_TEX_H,
                 PANEL_TEX_W, PANEL_TEX_H
         );
-
         g.drawString(this.font, this.title, (this.width/2)-25, y+15, 0xFFE6EDF3,true);
 
         drawButtons(g, mouseX, mouseY);
@@ -130,7 +174,7 @@ public class RaceSelectScreen extends Screen {
         for (HitRect hr : onSelect) {
             boolean hover = hr.contains(mouseX, mouseY);
 
-            int u = hr.race.col * TILE;
+            int u = hr.race.col() * TILE;
             int v = hover ? TILE : 0;
 
             g.blit(BUTTON_TEX,
@@ -140,13 +184,13 @@ public class RaceSelectScreen extends Screen {
                     TILE, TILE,
                     BTN_TEX_W, BTN_TEX_H);
 
-            int nameX = hr.x + hr.w/2 - this.font.width(hr.race.name)/2;
+            int nameX = hr.x + hr.w/2 - this.font.width(hr.race.name())/2;
             int nameY = hr.y + textTopOffset;
-            g.drawString(this.font, hr.race.name, nameX, nameY, nameColor, false);
+            g.drawString(this.font, hr.race.name(), nameX, nameY, nameColor, false);
 
             int wrapW = Math.max(100, hr.w + 20);
             int descY = nameY + 11;
-            drawWrap(g, hr.race.desc, hr.x + hr.w/2, descY, wrapW, descColor);
+            drawWrap(g, hr.race.desc(), hr.x + hr.w/2, descY, wrapW, descColor);
         }
     }
 
@@ -166,7 +210,7 @@ public class RaceSelectScreen extends Screen {
         if (button == 0) {
             for (HitRect hr : onSelect) {
                 if (hr.contains(mx, my)) {
-                    choose(hr.race.id);
+                    choose(hr.race.id());
                     return true;
                 }
             }

@@ -5,7 +5,7 @@ import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
 import dev.ken.frieren_spells.client.key.ModKeys;
 import dev.ken.frieren_spells.network.ModNet;
 import dev.ken.frieren_spells.network.msg.wheel.SelectActiveSpellC2S;
-import dev.ken.frieren_spells.util.ModColors;
+import dev.ken.frieren_spells.util.ColorUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -43,6 +43,8 @@ public class SpellWheelScreen extends Screen {
     @Override
     public void render(@NotNull GuiGraphics g, int mouseX, int mouseY, float pt) {
         renderBackground(g);
+
+
 
         int cx = width / 2;
         int cy = height / 2;
@@ -95,7 +97,7 @@ public class SpellWheelScreen extends Screen {
             if (id != null) {
                 String key = "spell." + id.getNamespace() + "." + id.getPath() + ".name";
                 g.drawCenteredString(this.font, Component.translatable(key),
-                        cx, cy - 80, ModColors.COMMON);
+                        cx, cy - 80, ColorUtil.COMMON);
             }
         }
 

@@ -4,6 +4,7 @@ import dev.ken.frieren_spells.block.ModBlocks;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.entity.ModEntities;
 import dev.ken.frieren_spells.item.enhancement_material.EnhancedMaterial;
+import dev.ken.frieren_spells.item.staff.ApprenticeStaff;
 import dev.ken.frieren_spells.item.staff.FernStaff;
 import dev.ken.frieren_spells.item.staff.FrierenStaff;
 import net.minecraft.resources.ResourceLocation;
@@ -27,6 +28,8 @@ public class ModItems {
             ITEM_TYPES.register("frieren_staff", () -> new FrierenStaff(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
     public static final RegistryObject<Item> FERN_STAFF =
             ITEM_TYPES.register("fern_staff", () -> new FernStaff(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+    public static final RegistryObject<Item> APPRENTICE_STAFF =
+            ITEM_TYPES.register("apprentice_staff", () -> new ApprenticeStaff(new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
 
     public static final RegistryObject<Item> FRIEREN_SPAWN_EGG =
             ITEM_TYPES.register("frieren_spawn_egg", () -> new ForgeSpawnEggItem(ModEntities.FRIEREN,
@@ -38,7 +41,11 @@ public class ModItems {
                     0x4F238C,
                     0x76427A,
                     new Item.Properties()));
-
+    public static final RegistryObject<Item> UBEL_SPAWN_EGG =
+            ITEM_TYPES.register("ubel_spawn_egg", () -> new ForgeSpawnEggItem(ModEntities.UBEL,
+                    0x0E241B, // ベースカラー：非常に深い森のような緑
+                    0x1B4D3E, // スポットカラー：それよりも少しだけ明るい、鋭い緑
+                    new Item.Properties()));
     public static final RegistryObject<Item> ZOLTRAAK_BOOK =
             ITEM_TYPES.register("spellbook_zoltraak",
             () -> new SpellBookItem(Main.id("zoltraak"),
@@ -53,6 +60,18 @@ public class ModItems {
             ITEM_TYPES.register("spellbook_juddrazilm",
             () -> new SpellBookItem(Main.id("juddrazilm"),
                     new Item.Properties()));
+    public static final RegistryObject<Item> REELSEIDEN_BOOK =
+            ITEM_TYPES.register("spellbook_reelseiden",
+                    () -> new SpellBookItem(Main.id("reelseiden"),
+                            new Item.Properties()));
+    public static final RegistryObject<Item> DEFENSIVE_MAGIC_BOOK =
+            ITEM_TYPES.register("spellbook_defensive_magic",
+                    () -> new SpellBookItem(Main.id("defensive_magic"),
+                            new Item.Properties()));
+    public static final RegistryObject<Item> FLIGHT_MAGIC_BOOK =
+            ITEM_TYPES.register("spellbook_flight_magic",
+                    () -> new SpellBookItem(Main.id("flight_magic"),
+                            new Item.Properties()));
     public static final RegistryObject<Item> RESEARCHING_TABLE=
             ITEM_TYPES.register("researching_table", () ->
                     new BlockItem(ModBlocks.RESEARCHING_TABLE.get(),

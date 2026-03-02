@@ -1,6 +1,6 @@
 package dev.ken.frieren_spells.api.attack_pattern;
 
-import dev.ken.frieren_spells.api.spell.AbstractSpell;
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -75,17 +75,17 @@ public class BaseAttackPattern extends AbstractAttackPattern {
 
     // ── 実効コスト計算（元 Spell の値 × 倍率） ─────────────────
 
-    public int computeManaCost(AbstractSpell spell, int spellLevel) {
+    public int computeManaCost(AbstractAttackSpell spell, int spellLevel) {
         int base = spell.getManaCost(spellLevel);
         return Math.round(base * manaMultiplier);
     }
 
-    public int computeCooldown(AbstractSpell spell) {
+    public int computeCooldown(AbstractAttackSpell spell) {
         int base = spell.getCooldown();
         return Math.round(base * cooldownMultiplier);
     }
 
-    public int computeCastTime(AbstractSpell spell) {
+    public int computeCastTime(AbstractAttackSpell spell) {
         int base = spell.getCastTime();
         return Math.round(base * castTimeMultiplier);
     }
