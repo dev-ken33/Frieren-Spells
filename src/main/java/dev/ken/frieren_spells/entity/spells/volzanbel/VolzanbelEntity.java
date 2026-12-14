@@ -200,7 +200,7 @@ public class VolzanbelEntity extends Entity {
 
             // ★ count = 0 にすると、後ろの3つがそのまま初速 (vx, vy, vz) として渡る！
             serverLevel.sendParticles(
-                    ModParticles.VOLZANBEL_PARTICLE.get(),
+                    ModParticles.VOLZANBEL_FLAME.get(),
                     spawnPos.x, spawnPos.y, spawnPos.z,
                     0,
                     vel.x, vel.y, vel.z,
