@@ -27,9 +27,11 @@ public class MageLevelCommand {
     private static int addXp(CommandSourceStack source, Collection<ServerPlayer> targets, int amount) {
         for (ServerPlayer player : targets) {
             player.getCapability(StatusProvider.CAP).ifPresent(cap -> {
-                // ここで実際に加算。内部でレベルアップ判定を行う
-                cap.addExp(amount);
-                cap.syncAll(player);
+                // ★修正: 引数に player を追加して、StatusData 側にプレイヤー情報を渡す
+                cap.addExp(amount, player);
+
+                // ※ cap.addExp の中で syncAll(player) が呼ばれるようになっているので、
+                // ここの cap.syncAll(player); は消しても大丈夫です（残しておいても問題はありません）。
             });
         }
 

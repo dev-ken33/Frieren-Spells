@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/learn_magic",
+  "display": {
+    "icon": { "item": "frieren_spells:spellbook_zoltraak" },
+    "title": { "translate": "advancements.frieren_spells.upgrade_spell.title", "fallback": "魔法の研究" },
+    "description": { "translate": "advancements.frieren_spells.mage.mastery.description", "fallback": "研究台で魔法を強化する" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

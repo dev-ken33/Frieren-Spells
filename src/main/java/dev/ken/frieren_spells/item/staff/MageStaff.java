@@ -12,7 +12,7 @@ import java.util.List;
 public class MageStaff extends Item {
 
     public MageStaff(Properties props) {
-        super(props);
+        super(props.stacksTo(1));
     }
 
 

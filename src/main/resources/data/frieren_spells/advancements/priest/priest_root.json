@@ -1,0 +1,18 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:golden_apple"
+    },
+    "title": {"translate": "advancements.frieren_spells.job_priest.title", "fallback": "女神の加護"},
+    "description": {"translate": "advancements.frieren_spells.job_priest.description", "fallback": "僧侶として癒やしと祈りの道を歩む"},
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

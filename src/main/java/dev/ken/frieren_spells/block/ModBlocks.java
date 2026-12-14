@@ -14,13 +14,14 @@ public class ModBlocks {
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, Main.MODID);
 
-    public static final RegistryObject<Block> RESEARCHING_TABLE = BLOCKS.register("researching_table" , () -> new Block(BlockBehaviour.Properties.of()
-            .strength(2.5f)
-            .noOcclusion()
-            .requiresCorrectToolForDrops()
-            .sound(SoundType.WOOD)
-            .mapColor(MapColor.WOOD)
-    ));
+    public static final RegistryObject<Block> RESEARCHING_TABLE = BLOCKS.register("researching_table" ,
+            () -> new ResearchingTableBlock(BlockBehaviour.Properties.of() // <- クラス名を変更！
+                    .strength(2.5f)
+                    .noOcclusion()
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.WOOD)
+                    .mapColor(MapColor.WOOD)
+            ));
 
 
 

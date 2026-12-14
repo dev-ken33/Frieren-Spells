@@ -2,6 +2,7 @@ package dev.ken.frieren_spells.spell.support;
 
 import dev.ken.frieren_spells.api.spell.AbstractSupportSpell;
 import dev.ken.frieren_spells.api.spell.SpellType;
+import dev.ken.frieren_spells.api.spell.client.ClientSpellState;
 import dev.ken.frieren_spells.common.Main;
 import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicEntity;
 import dev.ken.frieren_spells.entity.ModEntities;
@@ -13,33 +14,33 @@ import java.util.List;
 public class DefensiveMagicSpell extends AbstractSupportSpell {
 
     public DefensiveMagicSpell() {
-        // 発動コスト: 10, 維持コスト: 1
-        super(Main.id("defensive_magic"), SpellType.COMBAT_SUPPORT, 10.0f, 10.0f);
+        super(Main.id("defensive_magic"), SpellType.COMBAT_SUPPORT, 10.0f, 30.0f);
+    }
+
+    @Override
+    public int getRequiredRankForNoStaff() {
+        return 1;
+    }
+
+    public boolean isToggle() {
+        return false; // 基本はトグル型として扱う
     }
 
     @Override
     public void onStartCast(Level level, int proficiency, LivingEntity caster, boolean isShiftDown) {
         if (level.isClientSide) return;
 
-        // 【開始】最初の1回だけ呼ばれる：新規展開
-        if (isShiftDown) {
-            // 全面展開：32枚
-            for (int i = 0; i < 32; i++) {
-                DefensiveMagicEntity p = new DefensiveMagicEntity(ModEntities.DEFENSIVE_MAGIC.get(), level);
-                p.init(caster,  proficiency, true, i);
-                level.addFreshEntity(p);
-            }
-        } else {
-            // 一部展開：1枚
-            DefensiveMagicEntity p = new DefensiveMagicEntity(ModEntities.DEFENSIVE_MAGIC.get(), level);
-            p.init(caster, proficiency, false, 0);
-            level.addFreshEntity(p);
-        }
+        int maxHp = 80 + 20 * (proficiency - 1);
+        int spellLevel = ClientSpellState.getSpellLevel(this.getId());
+
+        DefensiveMagicEntity p = new DefensiveMagicEntity(ModEntities.DEFENSIVE_MAGIC.get(), level);
+
+        // ★ 変更箇所：不要になった fullCoverage (false) と index (0) の引数を削除しました
+        p.init(caster, maxHp,spellLevel);
+        level.addFreshEntity(p);
 
         // ★ここで「シャオン！」という展開音を鳴らすのにも最適です！
     }
-
-
 
     @Override
     public void onTickCast(Level level, int proficiency, LivingEntity caster, boolean isShiftDown) {

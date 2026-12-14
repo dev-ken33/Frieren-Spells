@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "#": {
+      "item": "minecraft:stick"
+    },
+    "X": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "pattern": [
+    "X X",
+    "X#X",
+    " # "
+  ],
+  "result": {
+    "item": "frieren_spells:apprentice_staff",
+    "count": 1
+  },
+  "show_notification": true
+}

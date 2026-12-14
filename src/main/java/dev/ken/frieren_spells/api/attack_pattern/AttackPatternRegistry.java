@@ -32,166 +32,89 @@ public class AttackPatternRegistry {
     }
 
     // =========================================================
-    // Base Attacks（基礎攻撃）
+    // ゾルトラーク (Zoltraak) の攻撃パターン
+    // (id, manaCostMultiplier, cooldownMultiplier, castTimeMultiplier, requiredLevel, displayName)
     // =========================================================
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_SINGLE =
+            ATTACK_PATTERNS.register("zoltraak_single", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_single"), 1.0f, 1.0f, 1.0f, 1, Component.translatable("attack_pattern.frieren_spells.single_shot")));
 
-    // 単射
-    public static final RegistryObject<AbstractAttackPattern> SINGLE_SHOT =
-            ATTACK_PATTERNS.register("single_shot", () ->
-                    new BaseAttackPattern(
-                            Main.id("single_shot"),
-                            BaseAttackPattern.BaseAttack.SINGLE,
-                            true,                  // allowModifiers
-                            1.0f, 1.0f, 1.0f,       // manaMul, cooldownMul, castTimeMul
-                            1, 0,                  // requiredMageLevel, requiredProficiency
-                            Main.id("zoltraak"),    // spellOnly
-                            Component.translatable("attack_pattern.frieren_spells.single_shot")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_MULTI =
+            ATTACK_PATTERNS.register("zoltraak_multi", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_multi"), 1.4f, 1.2f, 1.2f, 2, Component.translatable("attack_pattern.frieren_spells.multi_shot")));
 
-    // 複射
-    public static final RegistryObject<AbstractAttackPattern> MULTI_SHOT =
-            ATTACK_PATTERNS.register("multi_shot", () ->
-                    new BaseAttackPattern(
-                            Main.id("multi_shot"),
-                            BaseAttackPattern.BaseAttack.MULTI,
-                            true,
-                            1.5f, 1.0f, 1.0f,
-                            1, 0,
-                            Main.id("zoltraak"),
-                            Component.translatable("attack_pattern.frieren_spells.multi_shot")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_BURST =
+            ATTACK_PATTERNS.register("zoltraak_burst", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_burst"), 1.5f, 1.4f, 1.2f, 3, Component.translatable("attack_pattern.frieren_spells.burst_shot")));
 
-    // 連射
-    public static final RegistryObject<AbstractAttackPattern> BURST_SHOT =
-            ATTACK_PATTERNS.register("burst_shot", () ->
-                    new BaseAttackPattern(
-                            Main.id("burst_shot"),
-                            BaseAttackPattern.BaseAttack.BURST,
-                            true,
-                            2.0f, 1.0f, 1.0f,
-                            1, 0,
-                            Main.id("zoltraak"),
-                            Component.translatable("attack_pattern.frieren_spells.burst_shot")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_ALL_RANGE =
+            ATTACK_PATTERNS.register("zoltraak_all_range", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_all_range"), 1.6f, 1.5f, 1.4f, 4, Component.translatable("attack_pattern.frieren_spells.all_range")));
 
-    // 全範囲
-    public static final RegistryObject<AbstractAttackPattern> ALL_RANGE =
-            ATTACK_PATTERNS.register("all_range", () ->
-                    new BaseAttackPattern(
-                            Main.id("all_range"),
-                            BaseAttackPattern.BaseAttack.ALL_RANGE,
-                            false,
-                            1.0f, 1.0f, 1.0f,
-                            1, 0,
-                            Main.id("zoltraak"),
-                            Component.translatable("attack_pattern.frieren_spells.all_range")
-                    )
-            );
+    // ★調整: 詠唱時間は半分(0.5f)、クールダウンは少し長め(1.5f)
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_RAPID =
+            ATTACK_PATTERNS.register("zoltraak_rapid", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_rapid"), 1.2f, 1.5f, 0.5f, 5, Component.translatable("attack_pattern.frieren_spells.rapid_shot")));
 
-    // 特殊攻撃
-    public static final RegistryObject<AbstractAttackPattern> SPECIAL_ATTACK =
-            ATTACK_PATTERNS.register("special_attack", () ->
-                    new BaseAttackPattern(
-                            Main.id("special_attack"),
-                            BaseAttackPattern.BaseAttack.SPECIAL,
-                            false,
-                            1.0f, 1.0f, 1.0f,
-                            1, 0,
-                            null, // 全魔法OK
-                            Component.translatable("attack_pattern.frieren_spells.special_attack")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_CURVED =
+            ATTACK_PATTERNS.register("zoltraak_curved", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_curved"), 1.2f, 1.2f, 1.2f, 6, Component.translatable("attack_pattern.frieren_spells.curved_shot")));
 
-    // 単射(固有魔法用)
-    public static final RegistryObject<AbstractAttackPattern> SINGLE_SHOT2 =
-            ATTACK_PATTERNS.register("single_shot2", () ->
-                    new BaseAttackPattern(
-                            Main.id("single_shot2"),
-                            BaseAttackPattern.BaseAttack.SINGLE,
-                            false,
-                            1.0f, 1.0f, 1.0f,
-                            1, 0,
-                            null,
-                            Component.translatable("attack_pattern.frieren_spells.single_shot")
-                    )
-            );
+    // ★調整: 詠唱もクールダウンも長め(2.0f)、マナ消費も重め(2.5f)
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_LONG_RANGE =
+            ATTACK_PATTERNS.register("zoltraak_long_range", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_long_range"), 2.5f, 2.0f, 2.0f, 7, Component.translatable("attack_pattern.frieren_spells.long_range")));
 
-    // 前方
-    public static final RegistryObject<AbstractAttackPattern> FORWARD =
-            ATTACK_PATTERNS.register("forward", () ->
-                    new BaseAttackPattern(
-                            Main.id("forward"),
-                            BaseAttackPattern.BaseAttack.FORWARD,
-                            false,
-                            1.0f, 1.0f, 1.0f,
-                            1, 0,
-                            Main.id("juddrazilm"),
-                            Component.translatable("attack_pattern.frieren_spells.forward")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_HOMING =
+            ATTACK_PATTERNS.register("zoltraak_homing", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_homing"), 1.6f, 1.5f, 1.4f, 8, Component.translatable("attack_pattern.frieren_spells.homing")));
 
-    // 高火力
-    public static final RegistryObject<AbstractAttackPattern> HIGH_POWER =
-            ATTACK_PATTERNS.register("high_power", () ->
-                    new BaseAttackPattern(
-                            Main.id("high_power"),
-                            BaseAttackPattern.BaseAttack.HIGH_POWER,
-                            false,
-                            1.0f, 1.0f, 1.0f,
-                            1, 0,
-                            Main.id("volzanbel"), // ★ typo修正（vollzanbel -> volzanbel）
-                            Component.translatable("attack_pattern.frieren_spells.high_power")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_BURST_HOMING =
+            ATTACK_PATTERNS.register("zoltraak_burst_homing", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_burst_homing"), 2.5f, 2.4f, 2.3f, 9, Component.translatable("attack_pattern.frieren_spells.burst_homing")));
+
+    public static final RegistryObject<AbstractAttackPattern> ZOLTRAAK_SPECIAL =
+            ATTACK_PATTERNS.register("zoltraak_special", () ->
+                    new SpellAttackPattern(Main.id("zoltraak_special"), 5.0f, 4.5f, 4.0f, 10, Component.translatable("attack_pattern.frieren_spells.special_attack")));
 
     // =========================================================
-    // Modified Attacks（付随攻撃）
+    // ジュドラジルム (Juddrazilm) の攻撃パターン
     // =========================================================
+    public static final RegistryObject<AbstractAttackPattern> JUDDRAZILM_SINGLE =
+            ATTACK_PATTERNS.register("juddrazilm_single", () ->
+                    new SpellAttackPattern(Main.id("juddrazilm_single"), 1.0f, 1.0f, 1.0f, 1, Component.translatable("attack_pattern.frieren_spells.single_shot")));
 
-    // 速射
-    public static final RegistryObject<AbstractAttackPattern> RAPID_SHOT =
-            ATTACK_PATTERNS.register("rapid_shot", () ->
-                    new ModifiedAttackPattern(
-                            Main.id("rapid_shot"),
-                            ModifiedAttackPattern.ModifiedAttack.RAPID,
-                            1.2f, 0.8f, 0.7f,
-                            Component.translatable("attack_pattern.frieren_spells.rapid_shot")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> JUDDRAZILM_FORWARD =
+            ATTACK_PATTERNS.register("juddrazilm_forward", () ->
+                    new SpellAttackPattern(Main.id("juddrazilm_forward"), 2.8f, 2.0f, 1.5f, 4, Component.translatable("attack_pattern.frieren_spells.forward")));
 
-    // 曲射（curved_shot に統一）
-    public static final RegistryObject<AbstractAttackPattern> CURVED_SHOT =
-            ATTACK_PATTERNS.register("curved_shot", () ->
-                    new ModifiedAttackPattern(
-                            Main.id("curved_shot"),
-                            ModifiedAttackPattern.ModifiedAttack.CURVED,
-                            1.2f, 0.8f, 0.7f,
-                            Component.translatable("attack_pattern.frieren_spells.curved_shot")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> JUDDRAZILM_SPECIAL =
+            ATTACK_PATTERNS.register("juddrazilm_special", () ->
+                    new SpellAttackPattern(Main.id("juddrazilm_special"), 6.0f, 3.0f, 2.5f, 8, Component.translatable("attack_pattern.frieren_spells.special_attack")));
 
-    // 長距離
-    public static final RegistryObject<AbstractAttackPattern> LONG_RANGE =
-            ATTACK_PATTERNS.register("long_range", () ->
-                    new ModifiedAttackPattern(
-                            Main.id("long_range"),
-                            ModifiedAttackPattern.ModifiedAttack.LONG_RANGE,
-                            1.2f, 0.8f, 0.7f,
-                            Component.translatable("attack_pattern.frieren_spells.long_range")
-                    )
-            );
+    // =========================================================
+    // ヴォルザンベル (VOLZANBEL) の攻撃パターン
+    // =========================================================
+    public static final RegistryObject<AbstractAttackPattern> VOLZANBEL_SINGLE =
+            ATTACK_PATTERNS.register("volzanbel_single", () ->
+                    new SpellAttackPattern(Main.id("volzanbel_single"), 1.0f, 1.0f, 1.0f, 1, Component.translatable("attack_pattern.frieren_spells.single_shot")));
 
-    // 追尾
-    public static final RegistryObject<AbstractAttackPattern> HOMING =
-            ATTACK_PATTERNS.register("homing", () ->
-                    new ModifiedAttackPattern(
-                            Main.id("homing"),
-                            ModifiedAttackPattern.ModifiedAttack.HOMING,
-                            1.2f, 0.8f, 0.7f,
-                            Component.translatable("attack_pattern.frieren_spells.homing")
-                    )
-            );
+    public static final RegistryObject<AbstractAttackPattern> VOLZANBEL_HIGH_POWER =
+            ATTACK_PATTERNS.register("volzanbel_high_power", () ->
+                    new SpellAttackPattern(Main.id("volzanbel_high_power"), 3.0f, 2.5f, 2.3f, 4, Component.translatable("attack_pattern.frieren_spells.high_power")));
+
+    public static final RegistryObject<AbstractAttackPattern> VOLZANBEL_SPECIAL =
+            ATTACK_PATTERNS.register("volzanbel_special", () ->
+                    new SpellAttackPattern(Main.id("volzanbel_special"), 6.0f, 3.0f, 2.5f, 8, Component.translatable("attack_pattern.frieren_spells.special_attack")));
+
+    // =========================================================
+    // レイルザイデン (REELSEIDEN) の攻撃パターン
+    // =========================================================
+    public static final RegistryObject<AbstractAttackPattern> REELSEIDEN_SINGLE =
+            ATTACK_PATTERNS.register("reelseiden_single", () ->
+                    new SpellAttackPattern(Main.id("reelseiden_single"), 1.0f, 1.0f, 1.0f, 1, Component.translatable("attack_pattern.frieren_spells.single_shot")));
+
+    public static final RegistryObject<AbstractAttackPattern> REELSEIDEN_SPECIAL =
+            ATTACK_PATTERNS.register("reelseiden_special", () ->
+                    new SpellAttackPattern(Main.id("reelseiden_special"), 4.0f, 2.0f, 2.0f, 5, Component.translatable("attack_pattern.frieren_spells.special_attack")));
 }

@@ -24,11 +24,11 @@ public interface IStatusData {
     void setLevel(int level);
     int getMaxLevel();
     void setMaxLevel(int maxLevel);
-    void setRegenPerTick(float v);
-    float getRegenPerTick();
+
     int getExp();
     void setExp(int exp);
     void addExp(int amount);
+    void addExp(int amount, ServerPlayer player);
     int xpForNext();
     float getProgress();
 
@@ -40,31 +40,67 @@ public interface IStatusData {
     void setAbilityPoints(int v);
     void addAbilityPoints(int v);
 
-    // --- Stats (戦闘ステータス) ---
-    float getMagicAttack();
-    void setMagicAttack(float value);
-    float getMagicDefense();
-    void setMagicDefense(float value);
+    // --- Stats (ステータス割り振り) ---
+    int getStatLevel(StatusType type);
+    void setStatLevel(StatusType type, int level);
+    Map<StatusType, Integer> getAllStatLevels();
 
-    // --- Mana (魔力) ---
+    boolean upgradeStat(StatusType type);
+    void resetStats();
+
+    // ==========================================
+    // ★ 追加：実質ステータス管理
+    // ==========================================
+    EffectiveStatus getEffectiveStatus();
+    void recalculateStats(ServerPlayer player);
+
+    // --- Global Buffs (全体バフ) ---
+    float getGlobalCastReductionPercent();
+    float getGlobalCooldownReductionPercent();
+    float getGlobalManaReductionPercent();
+
+    // ==========================================
+    // ★ 個別の増減率（攻撃パターンの熟練度依存）
+    // ==========================================
+    float getPatternCastReductionPercent(ResourceLocation patternId);
+    float getPatternCooldownReductionPercent(ResourceLocation patternId);
+    float getPatternManaIncreasePercent(ResourceLocation patternId);
+
+    float getMagicAttackMultiplier();
+    float getMagicDefenseRate();
+
+    // --- Mana & Stamina (現在値の管理) ---
+    // ※最大値(Max)や回復量(Regen)は EffectiveStatus に移行したため、ここでは「現在値」だけを管理します。
     float getMana();
     void setMana(float mana);
-    float getMaxMana();
-    void setMaxMana(float max);
     void consumeMana(float amount);
-    boolean regenOnce();
+    void tickNetManaRegen(); // 引数を消してEffectiveStatusから内部で取得するように変更
 
     float getStamina();
     void setStamina(float s);
-    float getMaxStamina();
-    void setMaxStamina(float s);
     void consumeStamina(float a);
+    void tickNetStaminaRegen(); // スタミナ回復用に追加
 
-    // --- Proficiency & Detection (熟練度・探知) ---
-    int getSpellProficiency(ResourceLocation spellId);
-    void setSpellProficiency(ResourceLocation spellId, int level);
-    Map<ResourceLocation, Integer> getAllSpellProficiencies();
+    // ==========================================
+    // ★ 魔法自体のレベル (Spell Level)
+    // ==========================================
+    int getSpellLevel(ResourceLocation spellId);
+    void setSpellLevel(ResourceLocation spellId, int level);
+    Map<ResourceLocation, Integer> getAllSpellLevels();
 
+    // ==========================================
+    // ★ 攻撃パターンの熟練度 (Proficiency)
+    // ==========================================
+    int getProficiencyExp(ResourceLocation patternId);
+    void setProficiencyExp(ResourceLocation patternId, int exp);
+    void addProficiencyExp(ResourceLocation patternId, int amount);
+    int getProficiency(ResourceLocation patternId); // 熟練度レベル(1〜10)
+    Map<ResourceLocation, Integer> getAllProficiencyExps();
+
+    int getProficiencyExpRequirement(int level);
+    int getCurrentLevelProficiencyExp(ResourceLocation patternId);
+
+    // --- Detection ---
     boolean isDetected();
     void setDetected(boolean detected);
 

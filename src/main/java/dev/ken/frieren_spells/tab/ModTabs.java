@@ -29,12 +29,15 @@ public class ModTabs {
                     .title(Component.translatable("itemGroup.frieren_spells"))
                     .icon(() -> ModItems.FRIEREN_STAFF.get().getDefaultInstance())
                     .displayItems((pram, out) ->{
+                        out.accept(ModItems.TRUNK_CASE.get());
                         out.accept(ModItems.FRIEREN_STAFF.get());
                         out.accept(ModItems.FERN_STAFF.get());
                         out.accept(ModItems.APPRENTICE_STAFF.get());
                         out.accept(createBook(ModItems.ZOLTRAAK_BOOK.get(), 1));
                         out.accept(createBook(ModItems.ZOLTRAAK_BOOK.get(), 2));
                         out.accept(createBook(ModItems.ZOLTRAAK_BOOK.get(), 3));
+                        out.accept(createBook(ModItems.ZOLTRAAK_BOOK.get(), 4));
+                        out.accept(createBook(ModItems.ZOLTRAAK_BOOK.get(), 5));
                         out.accept(createBook(ModItems.VOLZANBEL_BOOK.get(), 1));
                         out.accept(createBook(ModItems.VOLZANBEL_BOOK.get(), 2));
                         out.accept(createBook(ModItems.VOLZANBEL_BOOK.get(), 3));
@@ -45,7 +48,10 @@ public class ModTabs {
                         out.accept(createBook(ModItems.REELSEIDEN_BOOK.get(), 2));
                         out.accept(createBook(ModItems.REELSEIDEN_BOOK.get(), 3));
                         out.accept(createBook(ModItems.DEFENSIVE_MAGIC_BOOK.get(), 1));
+                        out.accept(createBook(ModItems.DEFENSIVE_MAGIC_BOOK.get(), 2));
+                        out.accept(createBook(ModItems.DEFENSIVE_MAGIC_BOOK.get(), 3));
                         out.accept(createBook(ModItems.FLIGHT_MAGIC_BOOK.get(), 1));
+                        out.accept(ModItems.FLOWER_FIELD_BOOK.get());
                         out.accept(ModItems.RESEARCHING_TABLE.get());
                         out.accept(ModItems.SCRAP_OF_WISDOM.get());
                         out.accept(ModItems.PAGE_OF_WISDOM.get());
@@ -61,6 +67,7 @@ public class ModTabs {
             e.accept(ModItems.FRIEREN_SPAWN_EGG.get());
             e.accept(ModItems.FERN_SPAWN_EGG.get());
             e.accept(ModItems.UBEL_SPAWN_EGG.get());
+            e.accept(ModItems.STRAY_MELEE_DEMON_SPAWN_EGG.get());
         }
     }
 

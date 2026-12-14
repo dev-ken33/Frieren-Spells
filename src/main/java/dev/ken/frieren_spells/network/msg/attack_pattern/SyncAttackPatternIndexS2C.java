@@ -28,9 +28,7 @@ public record SyncAttackPatternIndexS2C(ResourceLocation spellId, int idx) {
 
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.player.getCapability(SpellProvider.CAP).ifPresent(cap -> {
-                    cap.setAttackPatternIndex(msg.spellId(), msg.idx());
-                });
+                mc.player.getCapability(SpellProvider.CAP).ifPresent(cap -> cap.setAttackPatternIndex(msg.spellId(), msg.idx()));
             }
         });
         ctx.get().setPacketHandled(true);

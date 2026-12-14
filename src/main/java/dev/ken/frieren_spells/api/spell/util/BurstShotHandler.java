@@ -6,6 +6,7 @@ import dev.ken.frieren_spells.entity.ModEntities;
 import dev.ken.frieren_spells.entity.spells.magic_circle.MagicCircleEntity;
 import dev.ken.frieren_spells.entity.spells.zoltraak.ZoltraakEntity;
 import dev.ken.frieren_spells.sound.ModSounds;
+import net.minecraft.resources.ResourceLocation; // ★追加
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -26,19 +27,16 @@ public final class BurstShotHandler {
 
     private BurstShotHandler() {}
 
-    // UUIDキーのままですが、値の中にエンティティへの参照(WeakReference)を持ちます
     private static final Map<UUID, BurstState> BURST = new HashMap<>();
 
-    // =====================================================
-    // 設定値
-    // =====================================================
     private static final float INNER_CONE_DEG = 1.5f;
     private static final float OUTER_CONE_DEG = 6.5f;
     private static final float SPREAD_NOISE_DEG = 0.5f;
     private static final double OUTWARD = 0.05;
 
     /**
-     * 連射開始エントリポイント (LivingEntity対応)
+     * 連射開始エントリポイント
+     * ★修正: 引数に ResourceLocation patternId を追加
      */
     public static void start(
             LivingEntity caster,
@@ -50,12 +48,12 @@ public final class BurstShotHandler {
             int circleLifeTicks,
             double speed,
             float circleScale,
-            int jitterTicks
+            int jitterTicks,
+            ResourceLocation patternId // ★追加
     ) {
         if (caster == null || !caster.isAlive()) return;
         if (caster.level().isClientSide) return;
 
-        // 既存の連射があれば上書き
         UUID uuid = caster.getUUID();
         BURST.remove(uuid);
 
@@ -70,10 +68,10 @@ public final class BurstShotHandler {
         int minLife = Math.max(1, circleLifeTicks);
         int syncedLife = Math.max(minLife, fireDelayTicks + fireDuration + finishDelayTicks + 30);
 
-        // 視線方向の固定
         Vec3 fixedDir = caster.getLookAngle().normalize();
         if (fixedDir.lengthSqr() < 1e-8) fixedDir = new Vec3(0, 0, 1);
 
+        // BurstState 生成時に patternId を渡す
         BurstState st = new BurstState(
                 caster,
                 aimPoint,
@@ -86,22 +84,17 @@ public final class BurstShotHandler {
                 speed,
                 circleScale,
                 Math.max(0, jitterTicks),
-                fixedDir
+                fixedDir,
+                patternId // ★追加
         );
 
         spawnCircles(caster, st, count);
-
-        // ★修正: プレイヤー判定を外し、全員に移動停止デバフを適用
-        // (BurstMoveDebuff が LivingEntity 対応になっている前提)
         BurstMoveDebuff.apply(caster);
-
-        // プレイヤーならGUI同期パケットを送る（モブには不要）
         sendBurstState(caster, true);
 
         BURST.put(uuid, st);
     }
 
-    /** キャンセル処理 */
     public static void cancel(LivingEntity caster) {
         if (caster == null) return;
         BurstState st = BURST.remove(caster.getUUID());
@@ -120,17 +113,13 @@ public final class BurstShotHandler {
         while (it.hasNext()) {
             var entry = it.next();
             BurstState st = entry.getValue();
-
-            // WeakReferenceから取得
             LivingEntity caster = st.casterRef.get();
 
-            // キャスター不在、死亡、削除済みなら終了
             if (caster == null || !caster.isAlive() || caster.isRemoved()) {
                 it.remove();
                 continue;
             }
 
-            // 全体寿命切れチェック
             st.activeRemain--;
             if (st.activeRemain <= 0) {
                 requestDespawnAll(caster.level(), st, 8);
@@ -139,15 +128,11 @@ public final class BurstShotHandler {
                 continue;
             }
 
-            // フェーズ進行
             switch (st.phase) {
                 case DEPLOY -> {
                     st.delayRemain--;
-                    if (st.delayRemain <= 0) {
-                        st.phase = Phase.FIRE;
-                    }
+                    if (st.delayRemain <= 0) st.phase = Phase.FIRE;
                 }
-
                 case FIRE -> {
                     st.fireRemain--;
                     if (st.fireRemain <= 0) {
@@ -155,13 +140,11 @@ public final class BurstShotHandler {
                         st.finishRemain = st.finishDelayTicks;
                         continue;
                     }
-
                     if (st.cooldownToNext > 0) {
                         st.cooldownToNext--;
                         continue;
                     }
 
-                    // 発射
                     fireOneFromCircle(caster, st);
                     st.shotsFired++;
 
@@ -177,7 +160,6 @@ public final class BurstShotHandler {
                     }
                     st.cooldownToNext = Math.max(1, st.intervalTicks + jitter);
                 }
-
                 case FINISH -> {
                     st.finishRemain--;
                     if (st.finishRemain <= 0) {
@@ -186,7 +168,6 @@ public final class BurstShotHandler {
                         st.despawnRemain = 20;
                     }
                 }
-
                 case DESPAWN -> {
                     st.despawnRemain--;
                     if (st.despawnRemain <= 0) {
@@ -198,36 +179,33 @@ public final class BurstShotHandler {
         }
     }
 
-    // =====================================================
-    // 魔法陣生成
-    // =====================================================
     private static void spawnCircles(LivingEntity caster, BurstState st, int count) {
         Level level = caster.level();
-        if (level.isClientSide) return;
 
-        double radius = 1.65;
-        double height = 0.25; // 目の高さ基準
+        // ★修正: radius を circleScale に比例して大きくする
+        // 基準値1.65にスケールを掛けます。必要に応じて微調整してください。
+        double baseRadius = 1.65;
+        double radius = baseRadius * Math.max(0.5, st.circleScale); // 最小値を設けて小さくなりすぎないようにする
 
+        double height = 0.25;
         Vec3 base = caster.position().add(0, caster.getEyeHeight() * 0.75, 0);
 
         float yaw = caster.getYRot();
         Vec3 forward = Vec3.directionFromRotation(0.0F, yaw).normalize();
         Vec3 right   = Vec3.directionFromRotation(0.0F, yaw + 90.0F).normalize();
 
-        double forwardBias = 0.35;
+        // ★修正: 前方へのオフセットもスケールに合わせて少し遠くする
+        double forwardBias = 0.35 * st.circleScale;
 
         for (int i = 0; i < count; i++) {
             double ang = (Math.PI * 2.0) * (i / (double) count);
-
             Vec3 ring = right.scale(Math.cos(ang) * radius)
                     .add(forward.scale(Math.sin(ang) * radius))
                     .add(forward.scale(forwardBias));
-
             Vec3 pos = base.add(ring).add(0, height, 0);
 
             MagicCircleEntity circle = new MagicCircleEntity(ModEntities.MAGIC_CIRCLE.get(), level);
-            circle.setPos(pos);
-            // 寿命、方向、サイズを設定
+            circle.setPos(pos.x, pos.y, pos.z); // .setPos(pos) から xyz に変更(念のため)
             circle.init(st.circleLifeTicks, st.fixedDir, st.circleScale);
             level.addFreshEntity(circle);
 
@@ -236,9 +214,6 @@ public final class BurstShotHandler {
         }
     }
 
-    // =====================================================
-    // 発射処理
-    // =====================================================
     private static void fireOneFromCircle(LivingEntity caster, BurstState st) {
         Level level = caster.level();
         if (st.circleMuzzles.isEmpty()) return;
@@ -255,94 +230,64 @@ public final class BurstShotHandler {
             dirBase = dirBase.add(outward.normalize().scale(OUTWARD)).normalize();
         }
 
-        // 螺旋状拡散
         Vec3 dir = dirFromSpiralAnnulusCone(
-                dirBase,
-                st.shotsFired,
-                (float) Math.toRadians(INNER_CONE_DEG),
-                (float) Math.toRadians(OUTER_CONE_DEG),
-                (float) Math.toRadians(SPREAD_NOISE_DEG),
-                rnd
+                dirBase, st.shotsFired, (float) Math.toRadians(INNER_CONE_DEG),
+                (float) Math.toRadians(OUTER_CONE_DEG), (float) Math.toRadians(SPREAD_NOISE_DEG), rnd
         );
 
-        ZoltraakEntity proj = new ZoltraakEntity(level, caster, st.spellLevel);
+        // ★修正: 生成した弾に sourcePattern をセット
+        ZoltraakEntity proj = new ZoltraakEntity(level, caster, st.spellLevel)
+                .setScaleMultiplier(st.circleScale);
+
+        proj.setSourcePattern(st.patternId); // ★セット！
         proj.setPos(muzzle);
         proj.setDeltaMovement(dir.scale(st.speed));
         level.addFreshEntity(proj);
 
-        // 音のカテゴリ切り替え（プレイヤーなら自分用、モブなら敵性モブ用）
         SoundSource category = (caster instanceof Player) ? SoundSource.PLAYERS : SoundSource.HOSTILE;
-
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 ModSounds.ZOLTRAAK.get(), category, 0.5F, 0.1F);
     }
 
-    // =====================================================
-    // 螺旋状拡散計算
-    // =====================================================
-    private static Vec3 dirFromSpiralAnnulusCone(
-            Vec3 axis, int shotsIndex, float innerRad, float outerRad, float noiseRad, RandomSource rnd
-    ) {
+    private static Vec3 dirFromSpiralAnnulusCone(Vec3 axis, int shotsIndex, float innerRad, float outerRad, float noiseRad, RandomSource rnd) {
         Vec3 a = axis.normalize();
         if (a.lengthSqr() < 1e-8) a = new Vec3(0, 0, 1);
         Vec3 helper = (Math.abs(a.y) < 0.99) ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
         Vec3 b1 = a.cross(helper).normalize();
         Vec3 b2 = a.cross(b1).normalize();
-        final double ROTATION_DEG_PER_SHOT = 30.0;
-        double phi = Math.toRadians(ROTATION_DEG_PER_SHOT * shotsIndex);
-        final int CYCLE_LENGTH = 20;
+        double phi = Math.toRadians(30.0 * shotsIndex);
+        int CYCLE_LENGTH = 20;
         double u = (double) (shotsIndex % CYCLE_LENGTH) / CYCLE_LENGTH;
-        double spreadFactor = Math.pow(u, 1.5);
-        double currentRad = innerRad + (outerRad - innerRad) * spreadFactor;
+        double currentRad = innerRad + (outerRad - innerRad) * Math.pow(u, 1.5);
         double cosTheta = Math.cos(currentRad);
         double sinTheta = Math.sin(currentRad);
-        Vec3 dir = a.scale(cosTheta)
-                .add(b1.scale(Math.cos(phi) * sinTheta))
-                .add(b2.scale(Math.sin(phi) * sinTheta));
+        Vec3 dir = a.scale(cosTheta).add(b1.scale(Math.cos(phi) * sinTheta)).add(b2.scale(Math.sin(phi) * sinTheta));
         if (noiseRad > 0.0f) {
-            float nx = (rnd.nextFloat() - 0.5f) * noiseRad;
-            float ny = (rnd.nextFloat() - 0.5f) * noiseRad;
-            float nz = (rnd.nextFloat() - 0.5f) * noiseRad;
-            dir = dir.add(nx, ny, nz);
+            dir = dir.add((rnd.nextFloat() - 0.5f) * noiseRad, (rnd.nextFloat() - 0.5f) * noiseRad, (rnd.nextFloat() - 0.5f) * noiseRad);
         }
         return dir.normalize();
     }
 
-    // =====================================================
-    // ユーティリティ
-    // =====================================================
     private static void requestDespawnAll(Level level, BurstState st, int fadeTicks) {
         if (level == null || level.isClientSide) return;
         for (int id : st.circleEntityIds) {
             var ent = level.getEntity(id);
-            if (ent instanceof MagicCircleEntity mc) {
-                mc.requestDespawn(fadeTicks);
-            }
+            if (ent instanceof MagicCircleEntity mc) mc.requestDespawn(fadeTicks);
         }
     }
 
-    private static void sendBurstState(LivingEntity caster, boolean active) {
-        if (caster instanceof ServerPlayer sp) {
-            // パケット送信が必要な場合はコメントアウトを解除
-            // ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new SyncBurstStateS2C(active));
-        }
-    }
+    private static void sendBurstState(LivingEntity caster, boolean active) {}
 
     private static void stopBurst(LivingEntity caster) {
         if (caster == null) return;
-
-        // ★修正: プレイヤー判定を削除して全員のデバフ解除
         BurstMoveDebuff.clear(caster);
-
         sendBurstState(caster, false);
     }
 
     private enum Phase { DEPLOY, FIRE, FINISH, DESPAWN }
 
     private static final class BurstState {
-        // メモリリーク防止のための弱参照
         final WeakReference<LivingEntity> casterRef;
-
         final Vec3 aimPoint;
         final int spellLevel;
         final int intervalTicks;
@@ -363,6 +308,7 @@ public final class BurstShotHandler {
         final float circleScale;
         final int jitterTicks;
         final Vec3 fixedDir;
+        final ResourceLocation patternId; // ★追加
         final List<Vec3> circleMuzzles = new ArrayList<>();
         final List<Integer> circleEntityIds = new ArrayList<>();
         int shotsFired = 0;
@@ -373,7 +319,7 @@ public final class BurstShotHandler {
                 Vec3 aimPoint, int spellLevel, int intervalTicks,
                 int fireDelayTicks, int fireDurationTicks, int finishDelayTicks,
                 int circleLifeTicks, double speed, float circleScale, int jitterTicks,
-                Vec3 fixedDir
+                Vec3 fixedDir, ResourceLocation patternId // ★追加
         ) {
             this.casterRef = new WeakReference<>(caster);
             this.aimPoint = aimPoint;
@@ -388,8 +334,8 @@ public final class BurstShotHandler {
             this.speed = speed;
             this.circleScale = circleScale;
             this.jitterTicks = Math.max(0, jitterTicks);
-            this.fixedDir = (fixedDir == null || fixedDir.lengthSqr() < 1e-8)
-                    ? new Vec3(0, 0, 1) : fixedDir.normalize();
+            this.fixedDir = (fixedDir == null || fixedDir.lengthSqr() < 1e-8) ? new Vec3(0, 0, 1) : fixedDir.normalize();
+            this.patternId = patternId; // ★保存
             this.activeRemain = this.circleLifeTicks;
             int expected = (int) Math.ceil(this.fireDurationTicks / (double) this.intervalTicks);
             this.hardShotCap = Math.max(20, expected + 40);

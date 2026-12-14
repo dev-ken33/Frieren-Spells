@@ -5,5 +5,12 @@
     "sounds": [
       "frieren_spells:spell/zoltraak"
     ]
+  },
+  "juddrazilm": {
+    "category": "player",
+    "subtitle": "subtitles.frieren_spells.juddrazilm",
+    "sounds": [
+      "frieren_spells:spell/juddrazilm"
+    ]
   }
 }

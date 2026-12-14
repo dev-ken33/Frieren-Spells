@@ -8,9 +8,12 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 public record CancelCastC2S() {
+    @SuppressWarnings("unused")
     public static void encode(CancelCastC2S msg, FriendlyByteBuf buf) {}
+    @SuppressWarnings("unused")
     public static CancelCastC2S decode(FriendlyByteBuf buf) { return new CancelCastC2S(); }
 
+    @SuppressWarnings("unused")
     public static void handle(CancelCastC2S msg, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayer sp = ctx.get().getSender();

@@ -1,11 +1,18 @@
 package dev.ken.frieren_spells.api.entity.ai;
 
 import dev.ken.frieren_spells.api.entity.AbstractMageEntity;
+import dev.ken.frieren_spells.common.Main;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
+/**
+ * 魔法使いAIの基盤クラス。
+ * 状態遷移(ステートマシン)と、防御・回避・降下の共通ロジックを管理する。
+ */
 public abstract class AbstractMageAI<T extends AbstractMageEntity> {
     protected final T mage;
     protected LivingEntity target;
@@ -15,9 +22,10 @@ public abstract class AbstractMageAI<T extends AbstractMageEntity> {
     protected double detectionRange = 32.0;
 
     protected MageState currentState = MageState.IDLE;
-
-    // パターンの進行度を管理するティックカウンター
     protected int patternTick = 0;
+    protected int cautionTick = 0;
+
+    protected static final ResourceLocation DEFENSIVE_MAGIC_ID = Main.id("defensive_magic");
 
     public enum MageState {
         IDLE, CAUTION, CHASE, CASTING, DEFENDING, EVADING
@@ -30,74 +38,170 @@ public abstract class AbstractMageAI<T extends AbstractMageEntity> {
         this.attackRange = attackRange;
     }
 
-    public void tick() {
-        this.target = mage.getTarget();
+    // =========================================================
+    // 個性定義フラグ (サブクラスでオーバーライド)
+    // =========================================================
+    protected boolean canUseDefenseMagic() { return true; }
+    protected boolean canUseManaConcealment() { return false; }
+    protected boolean canFly() { return true; }
 
-        // 1. ターゲットの生存・存在確認
-        if (target != null && (!target.isAlive() || target.isRemoved())) {
-            this.mage.setTarget(null);
+    /** 戦闘開始前の短い警戒時間（デフォルト3秒） */
+    protected int getCautionDuration() { return 60; }
+
+    /** ターゲット喪失後に警戒を解くまでの時間（デフォルト2400Tick = 約2分） */
+    protected int getCautionCooldownDuration() { return 2400; }
+
+    // =========================================================
+    // メインループ
+    // =========================================================
+    public void tick() {
+        // ターゲットの追跡と距離チェック
+        if (this.target != null && this.target.isAlive() && !this.target.isRemoved()) {
+            if (this.mage.distanceTo(this.target) < 64.0) {
+                this.mage.setTarget(this.target);
+            } else {
+                this.target = null;
+                this.mage.setTarget(null);
+            }
+        } else {
             this.target = null;
-            this.resetPattern();
+            this.mage.setTarget(null);
         }
 
-        // 2. 行動分岐
+        // ★追加: ダメージを受けたら、即座に攻撃者をターゲットとして認識する
+        if (this.target == null && this.mage.getLastHurtByMob() != null) {
+            this.mage.setTarget(this.mage.getLastHurtByMob());
+            this.target = this.mage.getTarget();
+        }
+
+        // 1. ターゲット喪失時のステートリセット（警戒状態へ）
+        if (this.target == null) {
+            if (currentState != MageState.IDLE && currentState != MageState.CAUTION) {
+                this.resetPattern();
+                this.currentState = MageState.CAUTION;
+                this.cautionTick = 0;
+
+                this.mage.cancelCasting();
+                if (this.mage.hasManaShieldActive()) {
+                    this.mage.endSupportSpell(DEFENSIVE_MAGIC_ID);
+                }
+            }
+        }
+
+        this.target = mage.getTarget();
+
+        // 2. 索敵とステート遷移
+        updateStateTransitions();
+
+        // 3. 飛行魔法の解除とゆっくりとした降下の共通処理
+        handleFlightAndDescent();
+
+        // ★修正: ターゲットの有無に関わらず、常に脅威判定（防御・回避チェック）を行うように変更！
+        // 4. 行動実行（戦闘中）
         updateAction();
     }
 
-    public void setTarget(LivingEntity target) {
-        this.target = target;
+    private void updateStateTransitions() {
+        if (currentState == MageState.IDLE && target != null) {
+            currentState = MageState.CAUTION;
+            cautionTick = 0;
+        }
+
+        if (currentState == MageState.CAUTION) {
+            cautionTick++;
+            if (target != null && cautionTick > getCautionDuration()) {
+                // 敵を発見して一定時間警戒した後、追跡・戦闘開始
+                currentState = MageState.CHASE;
+            } else if (target == null && cautionTick > getCautionCooldownDuration()) {
+                // 敵を見失って一定時間経過したら待機状態に戻る
+                currentState = MageState.IDLE;
+                cautionTick = 0; // リセット
+            }
+        }
     }
 
-    protected void updateAction() {
-        // 1. 防御割り込み
-        if (currentState != MageState.DEFENDING && shouldDefend() && mage.isDefensiveReady()) {
-            startDefense();
-            return;
-        }
+    // =========================================================
+    // ★ 飛行と降下の共通制御メソッド
+    // =========================================================
+    protected void handleFlightAndDescent() {
+        if (!canFly()) return;
 
-        // 2. 継続状態の処理
-        if (currentState == MageState.CASTING || currentState == MageState.DEFENDING || currentState == MageState.EVADING) {
-            switch (currentState) {
-                case CASTING -> {
-                    handleCasting(); // サブクラスで executePattern() を呼び出す
-                    patternTick++;
-                }
-                case DEFENDING -> {
-                    handleDefending();
-                    patternTick++;
-                }
-                case EVADING -> {
-                    handleEvading();
-                    patternTick++;
-                }
+        if (this.currentState == MageState.IDLE || this.currentState == MageState.CAUTION) {
+            if (!this.mage.onGround()) {
+                // AIは「重力を切る」命令だけ出す。
+                // Flyingフラグの操作はEntity側の着地判定に任せる。
+                this.mage.setNoGravity(true);
+            } else if (this.mage.onGround() && this.mage.isNoGravity()) {
+                this.mage.setNoGravity(false);
             }
-            return;
-        }
-
-        // 3. 通常状態の処理
-        switch (currentState) {
-            case IDLE -> handleIdle();
-            case CHASE -> handleChase();
+        } else {
+            if (this.mage.isNoGravity()) {
+                this.mage.setNoGravity(false);
+            }
         }
     }
 
     /**
-     * 新しいパターンの開始（サブクラスから呼び出す）
+     * AIの思考の核。脅威を検知し、ステートを切り替える。
      */
+    protected void updateAction() {
+        // 1. 脅威判定 (弾丸 vs 近接)
+        boolean projectileThreat = shouldDefend(); // 遠距離
+        boolean meleeThreat = shouldEvade();       // 近接
+
+        // 2. 防御・回避の割り込みロジック
+        if (canUseDefenseMagic()) {
+            if (projectileThreat && mage.isSpellReady(DEFENSIVE_MAGIC_ID)) {
+                if (currentState != MageState.DEFENDING) startDefense();
+            } else if (meleeThreat && currentState != MageState.EVADING) {
+                currentState = MageState.EVADING;
+                patternTick = 0;
+            } else if (currentState == MageState.DEFENDING && !projectileThreat) {
+                endDefense();
+                return;
+            }
+        } else {
+            if ((projectileThreat || meleeThreat) && currentState != MageState.EVADING && currentState != MageState.DEFENDING) {
+                currentState = MageState.EVADING;
+                patternTick = 0;
+            }
+        }
+
+        // 3. 継続状態の更新
+        if (currentState == MageState.CASTING || currentState == MageState.DEFENDING || currentState == MageState.EVADING) {
+            switch (currentState) {
+                case CASTING -> handleCasting();
+                case DEFENDING -> handleDefending();
+                case EVADING -> handleEvading();
+            }
+            patternTick++;
+            return;
+        }
+
+        // 4. 通常状態の処理
+        switch (currentState) {
+            case IDLE -> handleIdle();
+            case CAUTION -> handleCaution();
+            case CHASE -> handleChase();
+        }
+    }
+
+    // =========================================================
+    // ユーティリティ
+    // =========================================================
     protected void startPattern() {
         this.currentState = MageState.CASTING;
         this.patternTick = 0;
     }
 
-    /**
-     * パターンの終了とリセット
-     */
     protected void resetPattern() {
         this.currentState = MageState.CHASE;
         this.patternTick = 0;
     }
 
-    // --- ユーティリティ ---
+    public boolean isUnderImmediateThreat() {
+        return shouldDefend() || shouldEvade();
+    }
 
     protected boolean shouldDefend() {
         List<? extends Projectile> projectiles = mage.level().getEntitiesOfClass(Projectile.class,
@@ -108,35 +212,28 @@ public abstract class AbstractMageAI<T extends AbstractMageEntity> {
     protected void startDefense() {
         this.currentState = MageState.DEFENDING;
         this.patternTick = 0;
-        mage.deployDefenseMagic(40);
+        mage.startSupportSpell(DEFENSIVE_MAGIC_ID);
         triggerDefendAnimation();
     }
 
-    // --- 子クラスで実装が必要な抽象メソッド ---
+    protected void endDefense() {
+        mage.endSupportSpell(DEFENSIVE_MAGIC_ID);
+        mage.setSpellCooldown(DEFENSIVE_MAGIC_ID, 40);
+        this.resetPattern();
+    }
 
-    protected abstract void handleIdle();
-    protected abstract void handleChase();
-
-    /** * キャスティング中の挙動を記述。
-     * 通常はターゲットへの注視(LookControl)と executePattern() の呼び出しを行う。
-     */
-    protected abstract void handleCasting();
-
-    protected abstract void handleDefending();
-    protected abstract void handleEvading();
-
-    /**
-     * 具体的な魔法の発動シーケンス（タイムライン）を記述する。
-     * patternTick の値に応じてアクション（発射、移動、アニメーション）を振り分ける。
-     */
-    protected abstract void executePattern();
-
-    protected abstract void triggerDefendAnimation();
-
+    public void setTarget(LivingEntity target) { this.target = target; }
     public MageState getCurrentState() { return currentState; }
 
-    public boolean isUnderImmediateThreat() {
-        // 将来的にはここで周囲の ZoltraakEntity を探知するロジックを入れる
-        return false;
-    }
+    // --- 子クラスで実装が必要な抽象メソッド ---
+
+    protected abstract boolean shouldEvade();
+    protected abstract void handleIdle();
+    protected abstract void handleCaution();
+    protected abstract void handleChase();
+    protected abstract void handleCasting();
+    protected abstract void handleDefending();
+    protected abstract void handleEvading();
+    protected abstract void executePattern();
+    protected abstract void triggerDefendAnimation();
 }

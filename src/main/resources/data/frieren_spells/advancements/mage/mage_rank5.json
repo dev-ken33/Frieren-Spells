@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/apprentice_mage",
+  "display": {
+    "icon": { "item": "minecraft:cobblestone" },
+    "title": { "translate": "advancements.frieren_spells.mage.rank5.title", "fallback": "5級魔法使い" },
+    "description": { "translate": "advancements.frieren_spells.mage.rank5.description", "fallback": "メイジレベル5到達。魔法の基礎を修めた証。" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

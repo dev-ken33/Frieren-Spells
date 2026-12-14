@@ -1,0 +1,17 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:writable_book"
+    },
+    "title": {"translate": "advancements.frieren_spells.story.root.title", "fallback": "Frieren Spells"},
+    "description": {"translate": "advancements.frieren_spells.story.root.description", "fallback": "葬送の軌跡"},
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png",
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "tick": {
+      "trigger": "minecraft:tick"
+    }
+  }
+}

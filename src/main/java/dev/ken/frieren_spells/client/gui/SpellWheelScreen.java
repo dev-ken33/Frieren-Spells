@@ -2,6 +2,7 @@ package dev.ken.frieren_spells.client.gui;
 
 import dev.ken.frieren_spells.api.caps.spell.ISpellData;
 import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
+import dev.ken.frieren_spells.api.spell.client.ClientSpellState;
 import dev.ken.frieren_spells.client.key.ModKeys;
 import dev.ken.frieren_spells.network.ModNet;
 import dev.ken.frieren_spells.network.msg.wheel.SelectActiveSpellC2S;
@@ -109,24 +110,26 @@ public class SpellWheelScreen extends Screen {
         return mx >= x && my >= y && mx < x + SpellWheelScreen.SLOT_SIZE && my < y + SpellWheelScreen.SLOT_SIZE;
     }
 
-    /** キーを離したとき（確定＋閉じる） */
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         var mc = Minecraft.getInstance();
         if (mc.player == null) return super.keyReleased(keyCode, scanCode, modifiers);
 
-        // SpellWheelキーが離されたとき
         if (ModKeys.SPELL_WHEEL.matches(keyCode, scanCode)) {
             if (hoveredSlot >= 0) {
-                // 選択したスロットをサーバへ送信
+                // サーバーに選択スロットを通知
                 ModNet.CHANNEL.sendToServer(new SelectActiveSpellC2S(hoveredSlot));
 
-                // ローカルも即時更新
-                mc.player.getCapability(SpellProvider.CAP)
-                        .ifPresent(c -> c.setCurrentSlot(hoveredSlot));
+                // クライアント側でも即座に反映
+                mc.player.getCapability(SpellProvider.CAP).ifPresent(cap -> {
+                    cap.setCurrentSlot(hoveredSlot);
+                    ResourceLocation selectedId = cap.getSelectedSpell(hoveredSlot);
 
+                    // ★ ここで ClientSpellState を更新！
+                    ClientSpellState.setSelectedSpell(selectedId);
+                    ClientSpellState.updateOverlayMode(selectedId); // モードを自動判別して切り替え
+                });
             }
-            // 画面を閉じる
             mc.setScreen(null);
             return true;
         }

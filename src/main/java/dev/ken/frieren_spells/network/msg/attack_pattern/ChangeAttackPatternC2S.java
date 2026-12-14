@@ -1,6 +1,9 @@
 package dev.ken.frieren_spells.network.msg.attack_pattern;
 
+import dev.ken.frieren_spells.api.attack_pattern.AttackPatternData;
+import dev.ken.frieren_spells.api.attack_pattern.SpellAttackPattern;
 import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import dev.ken.frieren_spells.api.spell.SpellRegistry;
 import dev.ken.frieren_spells.network.ModNet;
 import net.minecraft.network.FriendlyByteBuf;
@@ -9,53 +12,48 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.PacketDistributor;
 
+import java.util.List;
 import java.util.function.Supplier;
 
-public record ChangeAttackPatternC2S() {
+public record ChangeAttackPatternC2S(boolean isShift) {
+    public static void encode(ChangeAttackPatternC2S msg, FriendlyByteBuf buf) {
+        buf.writeBoolean(msg.isShift); // 書き込み
+    }
 
-    public static void encode(ChangeAttackPatternC2S msg, FriendlyByteBuf buf) {}
     public static ChangeAttackPatternC2S decode(FriendlyByteBuf buf) {
-        return new ChangeAttackPatternC2S();
+        return new ChangeAttackPatternC2S(buf.readBoolean()); // 読み込み
     }
 
     public static void handle(ChangeAttackPatternC2S msg, Supplier<NetworkEvent.Context> ctx) {
         ServerPlayer sp = ctx.get().getSender();
         if (sp == null) return;
 
-        ctx.get().enqueueWork(() -> {
-            sp.getCapability(SpellProvider.CAP).ifPresent(cap -> {
-                int slot = cap.getCurrentSlot();
-                ResourceLocation spellId = cap.getSelectedSpell(slot);
+        ctx.get().enqueueWork(() -> sp.getCapability(SpellProvider.CAP).ifPresent(cap -> {
+            ResourceLocation spellId = cap.getSelectedSpell(cap.getCurrentSlot());
+            if (spellId == null) return;
 
-                // 魔法未セットなら何もしない
-                if (spellId == null) return;
+            if (SpellRegistry.get(spellId) instanceof AbstractAttackSpell attackSpell) {
+                int currentSpellLevel = cap.getSpellLevel(spellId);
+                List<SpellAttackPattern> usablePatterns = attackSpell.getAvailablePatterns().stream()
+                        .filter(p -> p.isUsableFor(currentSpellLevel))
+                        .toList();
 
-                var spell = SpellRegistry.get(spellId);
-                if (spell == null) return;
+                if (usablePatterns.isEmpty()) return;
 
-                // ★ ここに追加！「もし攻撃魔法じゃなかったら、ここで処理を終了する」
-                if (!(spell instanceof dev.ken.frieren_spells.api.spell.AbstractAttackSpell attackSpell)) {
-                    return;
-                }
-
-                // ★ spell の代わりに、安全確認済みの attackSpell を使う
-                var bases = attackSpell.getBaseAttacks();
-                if (bases == null || bases.isEmpty()) return;
-
-                // 次のインデックスへ
                 int oldIdx = cap.getAttackPatternIndex(spellId);
-                int nextIdx = (oldIdx + 1) % bases.size();
 
+                // ★ 逆回転ロジック
+                // +1 または -1 を加算。負の数にならないよう size を足してから modulo を取る
+                int modifier = msg.isShift ? -1 : 1;
+                int size = usablePatterns.size();
+                int nextIdx = (oldIdx + modifier + size) % size;
+
+                cap.setAttackPattern(spellId, new AttackPatternData(usablePatterns.get(nextIdx).getId()));
                 cap.setAttackPatternIndex(spellId, nextIdx);
 
-                // ★ 即クライアントへ同期
-                ModNet.CHANNEL.send(
-                        PacketDistributor.PLAYER.with(() -> sp),
-                        new SyncAttackPatternIndexS2C(spellId, nextIdx)
-                );
-            });
-        });
-
+                ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), new SyncAttackPatternIndexS2C(spellId, nextIdx));
+            }
+        }));
         ctx.get().setPacketHandled(true);
     }
 }

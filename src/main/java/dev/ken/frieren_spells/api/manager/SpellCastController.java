@@ -1,6 +1,7 @@
 package dev.ken.frieren_spells.api.manager;
 
-import dev.ken.frieren_spells.api.caps.status.IStatusData; // 統合データを使用
+import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.status.IStatusData;
 import dev.ken.frieren_spells.api.caps.status.StatusProvider;
 import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
 import dev.ken.frieren_spells.api.caps.spell.ISpellData;
@@ -25,7 +26,7 @@ public final class SpellCastController {
         NONE, NOT_ENOUGH_MANA, COOLDOWN, ALREADY_CASTING
     }
 
-    // --- S2C送信ヘルパー (変更なし) ---
+    // --- S2C送信ヘルパー ---
     private static void sendCasting(ServerPlayer sp, ResourceLocation spellId, int total, int remain) {
         ModNet.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp),
                 new SyncSpellStateS2C(true, spellId, total, remain, false, null, 0, 0));
@@ -45,30 +46,29 @@ public final class SpellCastController {
 
     /**
      * 詠唱開始要求
-     * 引数を一貫した statusData に統合しました。
+     * ★変更: 引数から SpellCooldowns を削除しました
      */
     public static CastFailReason tryStartCast(
             ServerPlayer player,
             AbstractSpell spell,
             ISpellData spellData,
-            IStatusData statusData, // 統合された statusData を使用
-            SpellCooldowns cooldowns
+            IStatusData statusData
     ) {
         ResourceLocation spellId = spell.getId();
 
         if (CASTING.containsKey(player.getUUID())) return CastFailReason.ALREADY_CASTING;
-        if (cooldowns.isOnCooldown(player, spellId)) return CastFailReason.COOLDOWN;
 
-        // 統合計算 (SpellManager側もResult.manaCostがfloatになっている前提)
+        // ★変更: SpellManager の静的メソッドを使用
+        if (SpellManager.isOnCooldown(player, spellId)) return CastFailReason.COOLDOWN;
+
         SpellManager.Result r = SpellManager.computeAll(spell, player, spellData, statusData);
 
-        float manaCost = r.manaCost(); // floatで精度を維持
+        float manaCost = r.manaCost();
         int castTime = r.castTime();
         int cooldown = r.cooldown();
 
-        int spellLevel = spellData.getProficiency(spellId);
+        int spellLevel = spellData.getSpellLevel(spellId);
 
-        // statusData から現在のマナを取得してチェック
         if (statusData.getMana() < manaCost) return CastFailReason.NOT_ENOUGH_MANA;
 
         int slot = spellData.getCurrentSlot();
@@ -76,7 +76,6 @@ public final class SpellCastController {
 
         int patternIdx = spellData.getAttackPatternIndex(spellId);
 
-        // 予約状態を作成（reservedManaCostをfloatで保存）
         CastState st = new CastState(spell, spellLevel, castTime, cooldown, manaCost, patternIdx);
         CASTING.put(player.getUUID(), st);
 
@@ -86,7 +85,10 @@ public final class SpellCastController {
         return CastFailReason.NONE;
     }
 
-    public static void tick(ServerPlayer player, SpellCooldowns cooldowns) {
+    /**
+     * ★変更: 引数から SpellCooldowns を削除しました
+     */
+    public static void tick(ServerPlayer player) {
         CastState state = CASTING.get(player.getUUID());
         if (state == null) return;
 
@@ -112,8 +114,9 @@ public final class SpellCastController {
 
     /**
      * キーを離した際の発動処理
+     * ★変更: 引数から SpellCooldowns を削除しました
      */
-    public static void release(ServerPlayer player, SpellCooldowns cooldowns) {
+    public static void release(ServerPlayer player) {
         CastState state = CASTING.get(player.getUUID());
         if (state == null) return;
 
@@ -122,7 +125,6 @@ public final class SpellCastController {
             return;
         }
 
-        // 統合Capabilityを取得してマナを確定消費
         player.getCapability(StatusProvider.CAP).ifPresent(statusData -> {
             if (statusData.getMana() < state.reservedManaCost) {
                 cancel(player);
@@ -132,11 +134,21 @@ public final class SpellCastController {
             statusData.consumeMana(state.reservedManaCost);
 
             state.spell.onCast(player.level(), state.spellLevel, player, state.attackPatternIndex);
-            cooldowns.setCooldown(player, state.spell.getId(), state.cooldownTicks);
+
+            if (state.spell instanceof dev.ken.frieren_spells.api.spell.AbstractSupportSpell) {
+                player.getCapability(SpellProvider.CAP).ifPresent(spellData -> {
+                    spellData.setSpellActive(state.spell.getId(), true);
+                });
+            }
+
+            // ★変更: SpellManager の静的メソッドを使用してクールダウンを設定
+            SpellManager.setCooldown(player, state.spell.getId(), state.cooldownTicks);
 
             CASTING.remove(player.getUUID());
             clearCasting(player);
             CastingMoveDebuff.clear(player);
+
+            // クライアントへCD同期
             sendCooldown(player, state.spell.getId(), state.cooldownTicks, state.cooldownTicks);
         });
     }
@@ -157,14 +169,13 @@ public final class SpellCastController {
         return st != null && st.ready;
     }
 
-    // --- 内部状態 (reservedManaCostをfloatに変更) ---
     private static final class CastState {
         final AbstractSpell spell;
         final int spellLevel;
         final int castTotalTicks;
         int remainingCastTicks;
         final int cooldownTicks;
-        final float reservedManaCost; // float
+        final float reservedManaCost;
         final int attackPatternIndex;
         boolean ready = false;
 

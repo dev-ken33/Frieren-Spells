@@ -20,22 +20,19 @@ import org.lwjgl.opengl.GL11;
 
 public class DefensiveMagicRenderer extends EntityRenderer<DefensiveMagicEntity> {
 
-    // ✅ テクスチャのパス（ResourceLocation）を正しく定義
     private static final ResourceLocation TEX = Main.id("textures/entity/defensive_magic.png");
 
-    private final DefensiveMagicModel model;
+    private final DefensiveMagicModel<DefensiveMagicEntity> model;
 
     public DefensiveMagicRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
         this.shadowRadius = 0;
         this.shadowStrength = 0;
-        // ✅ LAYER_LOCATION は DefensiveMagicModel クラスに定義してあるものを参照するのが一般的です
-        this.model = new DefensiveMagicModel(ctx.bakeLayer(DefensiveMagicModel.LAYER_LOCATION));
+        this.model = new DefensiveMagicModel<>(ctx.bakeLayer(DefensiveMagicModel.LAYER_LOCATION));
     }
 
     @Override
     public @NotNull ResourceLocation getTextureLocation(@NotNull DefensiveMagicEntity entity) {
-        // ✅ 正しいテクスチャパスを返す
         return TEX;
     }
 
@@ -47,11 +44,10 @@ public class DefensiveMagicRenderer extends EntityRenderer<DefensiveMagicEntity>
         pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-entity.getViewYRot(partial)));
         pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(entity.getViewXRot(partial)));
 
-        // 全面展開か正面1枚かでサイズを切り替え
-        float size = entity.isFullCoverage() ? 2.2f : 1.5f;
+        // ★ 変更箇所：全面展開を廃止したため、サイズを正面盾用の1.5fに固定しました
+        float size = 1.5f;
         pose.scale(size, size, size);
 
-        // ✅ 定義した TEX を使用して加算合成バッファを取得
         VertexConsumer vc = buf.getBuffer(frierenShieldRenderType(TEX));
 
         // モデルを描画

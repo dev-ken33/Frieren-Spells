@@ -37,7 +37,7 @@ public class ManaCommand {
                 }
 
                 // 0以下、および最大魔力を超えないようにクランプ
-                newMana = Math.max(0, Math.min(newMana, cap.getMaxMana()));
+                newMana = Math.max(0, Math.min(newMana, cap.getEffectiveStatus().getMaxMana()));
 
                 cap.setMana(newMana);
                 cap.syncAll(player);

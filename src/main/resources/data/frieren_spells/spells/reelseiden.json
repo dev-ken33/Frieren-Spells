@@ -1,0 +1,59 @@
+{
+  "spell_id": "frieren_spells:reelseiden",
+  "upgrades": {
+    "2": {
+      "required_mage_level": 5,
+      "materials": [
+        { "item": "minecraft:amethyst_shard", "count": 4 }
+      ]
+    },
+    "3": {
+      "required_mage_level": 10,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 2 }
+      ]
+    },
+    "4": {
+      "required_mage_level": 20,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 3 }
+      ]
+    },
+    "5": {
+      "required_mage_level": 30,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 4 }
+      ]
+    },
+    "6": {
+      "required_mage_level": 40,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 5 }
+      ]
+    },
+    "7": {
+      "required_mage_level": 50,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 6 }
+      ]
+    },
+    "8": {
+      "required_mage_level": 60,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 2 }
+      ]
+    },
+    "9": {
+      "required_mage_level": 70,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 6 }
+      ]
+    },
+    "10": {
+      "required_mage_level": 80,
+      "materials": [
+        { "item": "minecraft:diamond", "count": 4 }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:story/aura",
+  "display": {
+    "icon": { "item": "minecraft:raw_gold" },
+    "title": { "translate": "advancements.frieren_spells.story.macht.title", "fallback": "黄金郷のマハト [WIP]" },
+    "description": { "translate": "advancements.frieren_spells.story.macht.description", "fallback": "万物を黄金に変える魔法の解析に挑む" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

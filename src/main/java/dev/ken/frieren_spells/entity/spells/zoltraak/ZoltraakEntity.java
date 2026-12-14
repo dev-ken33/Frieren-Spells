@@ -1,216 +1,419 @@
 package dev.ken.frieren_spells.entity.spells.zoltraak;
 
+import dev.ken.frieren_spells.api.caps.status.StatusProvider;
 import dev.ken.frieren_spells.entity.ModEntities;
 import dev.ken.frieren_spells.entity.spells.defensive_magic.DefensiveMagicEntity;
 import dev.ken.frieren_spells.util.ParticleUtil;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.network.NetworkHooks;
 import org.jetbrains.annotations.NotNull;
-import org.joml.Vector3f;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 
 public class ZoltraakEntity extends Projectile {
+    private static final EntityDataAccessor<Boolean> DATA_STOPPED = SynchedEntityData.defineId(ZoltraakEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> DATA_SCALE = SynchedEntityData.defineId(ZoltraakEntity.class, EntityDataSerializers.FLOAT);
 
     private static final int FLY_LIFE_TICKS = 60;
-    private static final int POST_HIT_LIFE_TICKS = 12;
+    private static final int POST_HIT_LIFE_TICKS = 15;
+    private static final int MAX_TRAIL_POINTS = 40;
 
     private int life = FLY_LIFE_TICKS;
     private int postHitLife = 0;
-    private boolean stopped = false;
     private int spellLevel = 1;
     private float power = 20f;
+    private float customDamage = 20.0f;
+
     private int maxPierceKills = 6;
     private int piercedKills = 0;
 
-    private static final int MAX_TRAIL_POINTS = 24;
     private final Deque<Vec3> trail = new ArrayDeque<>();
+    private int clientStopTicks = 0;
+    private Vec3 convergenceTarget = null;
+    private int activeTicks = 0;
 
-    private static final double SERVER_STEP = 0.18;
-    private static final double CLIENT_STEP = 0.22;
-
-    private static final DustParticleOptions WHITE_GLOW = new DustParticleOptions(new Vector3f(1.0f, 1.0f, 1.0f), 1.25f);
-    private static final DustParticleOptions PURPLE_HAZE_SMALL = new DustParticleOptions(new Vector3f(0.70f, 0.35f, 1.00f), 0.70f);
+    // ★追加：どの攻撃パターンから生成されたかを保持
+    private ResourceLocation sourcePatternId = null;
 
     public ZoltraakEntity(EntityType<ZoltraakEntity> type, Level level) {
         super(type, level);
         this.setNoGravity(true);
+        this.noPhysics = true; // ★修正：クライアント側が生成する時にも確実に物理演算を無効化する！
     }
 
     public ZoltraakEntity(Level level, LivingEntity shooter, int spellLevel) {
         this(ModEntities.ZOLTRAAK.get(), level);
         this.setOwner(shooter);
         this.spellLevel = Math.max(1, spellLevel);
-        this.power = getBasePower(this.spellLevel);
-
-        Vec3 eye = shooter.getEyePosition(1.0f);
-        Vec3 dir = shooter.getLookAngle().normalize();
-        this.setPos(eye.add(dir.scale(1.2)));
-        this.setDeltaMovement(dir.scale(getSpeed(this.spellLevel)));
+        this.power = 20f;
         this.setNoGravity(true);
+        this.noPhysics = true; // ★追加：バニラの物理演算（ブロックからの押し出し）を完全無効化！
         this.hasImpulse = true;
     }
 
     @Override
+    protected void defineSynchedData() {
+        this.entityData.define(DATA_STOPPED, false);
+        this.entityData.define(DATA_SCALE, 1.0f);
+    }
+
+    public boolean isStopped() { return this.entityData.get(DATA_STOPPED); }
+    private void setStopped(boolean stopped) { this.entityData.set(DATA_STOPPED, stopped); }
+    public ZoltraakEntity setScaleMultiplier(float multiplier) { this.entityData.set(DATA_SCALE, multiplier); return this; }
+    public void setConvergenceTarget(Vec3 target) { this.convergenceTarget = target; }
+
+    @Override public boolean ignoreExplosion() { return true; }
+
+    @Override
     public void tick() {
-        if (level().isClientSide) {
-            this.baseTick();
-            pushTrailPoint(this.position());
-            spawnClientFlightParticles(this.position(), this.position().add(this.getDeltaMovement()));
+        super.tick();
+        if (this.level().isClientSide) this.tickClient();
+        else this.tickServer();
+    }
+
+    private void tickClient() {
+        this.activeTicks++;
+        if (this.activeTicks > FLY_LIFE_TICKS + POST_HIT_LIFE_TICKS + 20) {
+            this.discard();
             return;
         }
 
-        this.baseTick();
+        Vec3 vel = this.getDeltaMovement();
+        boolean effectivelyStopped = this.isStopped() || vel.lengthSqr() <= 0.001;
 
-        if (stopped) {
-            if (--postHitLife <= 0) discard();
+        if (!effectivelyStopped) {
+            Vec3 start = this.position();
+            Vec3 end = start.add(vel);
+
+            if (this.trail.isEmpty()) this.trail.addLast(start.subtract(vel.normalize().scale(0.5)));
+            this.setPos(end);
+            this.trail.addLast(this.position());
+            if (this.trail.size() > MAX_TRAIL_POINTS) this.trail.removeFirst();
+            this.spawnFlightParticles();
+        }
+
+        if (effectivelyStopped) {
+            this.setDeltaMovement(Vec3.ZERO);
+            this.clientStopTicks++;
+            if (this.clientStopTicks > 5) {
+                for (int i = 0; i < 4; i++) {
+                    if (!this.trail.isEmpty()) this.trail.removeFirst();
+                }
+            }
+            if (this.clientStopTicks > 15 && this.trail.isEmpty()) this.discard();
+        }
+    }
+
+    private void spawnFlightParticles() {
+        for (int i = 0; i < 2; i++) {
+            double rx = (this.random.nextDouble() - 0.5) * 0.8;
+            double ry = (this.random.nextDouble() - 0.5) * 0.8;
+            double rz = (this.random.nextDouble() - 0.5) * 0.8;
+            this.level().addParticle(ParticleTypes.END_ROD, this.getX() + rx, this.getY() + ry, this.getZ() + rz, 0, 0, 0);
+        }
+    }
+
+    private void tickServer() {
+        if (this.isStopped()) {
+            this.setDeltaMovement(Vec3.ZERO);
+            if (--this.postHitLife <= 0) this.discard();
             return;
-        } else if (--life <= 0) {
-            discard();
-            return;
+        }
+        if (--this.life <= 0) { this.startPostHit(); return; }
+
+        this.activeTicks++;
+
+        // ==========================================
+        // ZoltraakEntity.java の tickServer 内の誘導部分（完璧なカーブ命中版）
+        // ==========================================
+        if (this.convergenceTarget != null) {
+            Vec3 pos = this.position();
+            Vec3 toTarget = this.convergenceTarget.subtract(pos);
+            double dist = toTarget.length();
+
+            // ターゲットに十分近い場合は誘導を終了（通り過ぎて暴れるのを防ぐ）
+            if (dist > 0.5) {
+                Vec3 currentVel = this.getDeltaMovement();
+                double speed = currentVel.length();
+
+                if (speed > 0.1) {
+                    Vec3 targetDir = toTarget.normalize();
+                    Vec3 currentDir = currentVel.normalize();
+
+                    // ★距離に応じた動的ターンレート（完璧な計算）
+                    // 距離が30ブロック以上の時は0.1（緩やかなカーブ）
+                    // 距離が近づくにつれて最大1.0（強制的にターゲットへ向かう）になる
+                    double steeringPower = Math.max(0.1, Math.min(1.0, 1.0 - (dist / 30.0)));
+
+                    // 線形補間(Lerp)を使って、現在の進行方向をターゲット方向へ滑らかに曲げる
+                    Vec3 newDir = currentDir.lerp(targetDir, steeringPower * 0.8).normalize();
+                    this.setDeltaMovement(newDir.scale(speed));
+                }
+            }
         }
 
         Vec3 start = this.position();
         Vec3 vel = this.getDeltaMovement();
-        if (vel.lengthSqr() < 1e-8) {
-            startPostHit(false);
-            return;
-        }
+        if (vel.lengthSqr() < 1e-8) { this.startPostHit(); return; }
         Vec3 end = start.add(vel);
 
-        DefensiveMagicEntity barrier = findBarrierOnSegment(start, end);
-        if (barrier != null) {
-            if (!onHitBarrier(barrier)) {
-                startPostHit(true);
-                return;
-            }
-        }
-
-        HitResult blockHit = level().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        Vec3 blockHitPos = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
-
-        EntityHitResult ehr = ProjectileUtil.getEntityHitResult(level(), this, start, blockHitPos,
-                this.getBoundingBox().expandTowards(vel).inflate(0.6),
-                target -> target.isPickable() && target.isAlive() && target != this.getOwner());
-
-        if (ehr != null) {
-            onHitEntityFast(ehr, start);
-            return;
-        }
-
-        if (blockHit.getType() != HitResult.Type.MISS) {
-            smallImpact(blockHitPos);
-            startPostHit(false);
-            return;
-        }
+        if (this.checkBarrierCollision(start, end)) return;
+        if (this.checkWorldCollision(start, end, vel)) return;
 
         this.setPos(end);
-        spawnFlightParticles(start, end);
     }
 
-    private void onHitEntityFast(@NotNull EntityHitResult ehr, @NotNull Vec3 start) {
-        Entity target = ehr.getEntity();
-        LivingEntity owner = getOwner() instanceof LivingEntity o ? o : null;
-        Vec3 hitPos = ehr.getLocation();
-        Vec3 vel = this.getDeltaMovement();
-        Vec3 dir = vel.normalize();
+    private boolean checkBarrierCollision(Vec3 start, Vec3 end) {
+        DefensiveMagicEntity barrier = this.findBarrierOnSegment(start, end);
+        if (barrier != null) {
+            if (!this.onHitBarrier(barrier)) { this.startPostHit(); return true; }
+        }
+        return false;
+    }
 
-        double proj = hitPos.subtract(start).dot(dir);
-        proj = Mth.clamp(proj, 0.0, vel.length());
-        Vec3 hitOnLine = start.add(dir.scale(proj));
-        spawnFlightParticles(start, hitOnLine);
+    private boolean checkWorldCollision(Vec3 start, Vec3 end, Vec3 vel) {
+        float currentScale = this.entityData.get(DATA_SCALE);
 
-        if (!(target instanceof LivingEntity living)) {
-            smallImpact(hitOnLine);
-            startPostHit(false);
-            return;
+        AABB searchBox = this.getBoundingBox().expandTowards(vel).inflate(currentScale * 0.3f);
+        List<Entity> hitEntities = this.level().getEntities(this, searchBox,
+                target -> !target.isSpectator()
+                        && target.isAlive()
+                        && target != this.getOwner()
+                        && !(target instanceof ZoltraakEntity)
+                        && !(target instanceof net.minecraft.world.entity.item.ItemEntity)
+                        && !(target instanceof net.minecraft.world.entity.ExperienceOrb));
+
+        for (Entity target : hitEntities) {
+            this.onHitEntityFast(target);
+            if (this.isStopped()) return true;
         }
 
-        DamageSource src = this.damageSources().indirectMagic(this, owner);
-        float finalDmg = getDamage();
+        HitResult blockHit = this.level().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
 
-        // --- 自爆（自分への反動）の特殊処理 ---
-        if (living == owner) {
-            living.hurt(src, finalDmg * 0.10f); // ダメージをさらに軽減(10%)
+        // ★修正：Type.BLOCK の場合のみ処理（すり抜け対策込み）
+        if (blockHit.getType() == HitResult.Type.BLOCK) {
+            net.minecraft.world.phys.BlockHitResult bhr = (net.minecraft.world.phys.BlockHitResult) blockHit;
+            Vec3 blockHitLimit = bhr.getLocation();
 
-            // 反動の計算：真下を向いているとき(-1.0)に最大になるよう計算
-            double verticalBoost = Math.abs(dir.y) * 1.4; // 1.4まで強化（かなり高く飛びます）
-            double horizontalRecoil = 0.6; // 横方向の反動も少し強化
+            this.destroyTerrain(blockHitLimit);
+            this.smallImpact(blockHitLimit);
 
-            Vec3 currentVel = living.getDeltaMovement();
-            // 現在の落下速度を完全に無視して上書き、または加算
-            living.setDeltaMovement(
-                    currentVel.x - dir.x * horizontalRecoil,
-                    Math.max(currentVel.y + verticalBoost, verticalBoost),
-                    currentVel.z - dir.z * horizontalRecoil
-            );
+            // 爆発後、ぶつかったブロックが本当に壊れたか（空気に変わったか）をチェック
+            boolean isBlockStillThere = !this.level().getBlockState(bhr.getBlockPos()).isAir();
 
-            living.hurtMarked = true;
-            living.resetFallDistance();
+            this.power -= 8.0f;
 
-            smallImpact(hitOnLine);
-            startPostHit(false);
-            return;
+            // パワーが尽きた、または「ブロックを破壊できず残っている」場合は強制停止してすり抜けを防ぐ
+            if (this.power <= 0 || isBlockStillThere) {
+                this.setPos(blockHitLimit);
+                this.startPostHit();
+                return true;
+            }
         }
-        // --- 敵への通常処理 ---
-        float beforeHp = living.getHealth();
-        living.hurt(src, finalDmg);
-        boolean killed = (!living.isAlive()) || (beforeHp > 0f && living.getHealth() <= 0f);
+        return false;
+    }
+    private void onHitEntityFast(Entity target) {
+        LivingEntity owner = this.getOwner() instanceof LivingEntity o ? o : null;
+        Vec3 hitPos = target.position();
+        Vec3 dir = this.getDeltaMovement().normalize();
+
+        DamageSource source = this.damageSources().indirectMagic(this, owner);
+        boolean isLiving = target instanceof LivingEntity;
+        float beforeHp = isLiving ? ((LivingEntity) target).getHealth() : 0f;
+
+        // ==========================================
+        // ★ 魔法防御力によるダメージ軽減処理（除算式）
+        // ==========================================
+        float actualDamage = this.getDamage();
+        if (isLiving) {
+            LivingEntity livingTarget = (LivingEntity) target;
+
+            // ※ StatusProvider.CAP や getMagicDefense() は実際の環境に合わせてインポート・修正してください
+            // もし Capability のクラス名が違う場合は、ご自身の環境のクラスに置き換えてください。
+            actualDamage = livingTarget.getCapability(StatusProvider.CAP).map(status -> {
+                float magicDef = status.getEffectiveStatus().getMagicDefense(); // 魔法防御力を取得
+
+                // 防御力がマイナスにならないようにしつつ、軽減率を計算
+                float multiplier = 100.0f / (100.0f + Math.max(0f, magicDef));
+
+                return this.getDamage() * multiplier;
+            }).orElse(this.getDamage());
+        }
+
+        // 軽減計算後の actualDamage でダメージを与える！
+        boolean hitSuccess = target.hurt(source, actualDamage);
+
+        if (!hitSuccess) return;
+
+        boolean killed = false;
+        if (isLiving) {
+            LivingEntity living = (LivingEntity) target;
+            killed = (!living.isAlive()) || (beforeHp > 0f && living.getHealth() <= 0f);
+        } else {
+            killed = !target.isAlive();
+        }
 
         if (killed) {
-            piercedKills++;
-            if (piercedKills >= maxPierceKills) {
-                smallImpact(hitOnLine);
-                startPostHit(false);
-            } else {
-                this.setPos(hitOnLine);
-                this.xo = hitOnLine.x; this.yo = hitOnLine.y; this.zo = hitOnLine.z;
-                power *= 0.92f;
-            }
+            this.piercedKills++;
+            this.power *= 0.92f;
         } else {
-            // 敵への水平ノックバック（上には飛ばさない）
-            double kbStrength = 1.2;
-            Vec3 horizontalDir = new Vec3(dir.x, 0, dir.z).normalize();
-            living.setDeltaMovement(horizontalDir.x * kbStrength, 0, horizontalDir.z * kbStrength);
-            living.hurtMarked = true;
+            this.power -= 4.0f;
+            if (isLiving) {
+                LivingEntity living = (LivingEntity) target;
+                float currentScale = this.entityData.get(DATA_SCALE);
+                double kbStrength = 0.5 + (currentScale * 0.15);
+                Vec3 horizontalDir = new Vec3(dir.x, 0, dir.z).normalize();
+                living.setDeltaMovement(living.getDeltaMovement().add(horizontalDir.x * kbStrength, 0.1, horizontalDir.z * kbStrength));
+                living.hasImpulse = true;
+            }
+        }
 
-            smallImpact(hitOnLine);
-            startPostHit(false);
+        if (this.power <= 0 || this.piercedKills >= this.maxPierceKills) {
+            this.setPos(hitPos);
+            this.smallImpact(hitPos);
+            this.startPostHit();
         }
     }
 
     private boolean onHitBarrier(DefensiveMagicEntity barrier) {
-        DamageSource src = this.damageSources().indirectMagic(this, getOwner() instanceof LivingEntity o ? o : null);
-        if (!barrier.absorb(power, src)) {
-            barrierBreakEffect(barrier.position());
-            power = Math.max(1f, power * 0.75f);
+        DamageSource src = this.damageSources().indirectMagic(this, this.getOwner() instanceof LivingEntity o ? o : null);
+        if (!barrier.absorb(this.power, src)) {
+            this.barrierBreakEffect(barrier.position());
+            this.power = Math.max(1f, this.power * 0.75f);
             return true;
         }
-        barrierBlockEffect(this.position());
+        this.barrierBlockEffect(this.position());
         return false;
     }
 
+    private void destroyTerrain(Vec3 pos) {
+        if (this.level() instanceof ServerLevel sl) {
+            float currentScale = this.entityData.get(DATA_SCALE);
+
+            // ==========================================
+            // 1. 地形破壊用のバニラ爆発
+            // ==========================================
+            // 大きすぎると中心のダメージが即死級にバグるため、マイルドな広がり方にしつつ上限を設けます
+            float vanillaRadius = 1.0f + (this.customDamage * 0.05f) * currentScale;
+            vanillaRadius = Math.min(vanillaRadius, 4.0f); // TNT(4.0)クラスでストップ
+
+            Entity owner = this.getOwner();
+            if (owner != null) {
+                double dist = pos.distanceTo(owner.position());
+                double safeRange = vanillaRadius * 2.0 + 1.0;
+                if (dist < safeRange) {
+                    vanillaRadius = (float) Math.max(0.0, (dist - 1.5) / 2.0);
+                }
+            }
+
+            if (vanillaRadius > 0.5f) {
+                sl.explode(this, pos.x, pos.y, pos.z, vanillaRadius, false, Level.ExplosionInteraction.BLOCK);
+            }
+
+            // ==========================================
+            // 2. 独自の魔法爆風（綺麗な距離減衰ダメージ）
+            // ==========================================
+            // バニラの爆発よりも広い範囲に、遠くなるほど威力が落ちるダメージを発生させます
+            float magicSplashRadius = 2.0f + (this.customDamage * 0.15f) * currentScale;
+            AABB splashBox = new AABB(pos, pos).inflate(magicSplashRadius);
+
+            List<Entity> splashTargets = sl.getEntities(this, splashBox,
+                    target -> target instanceof LivingEntity
+                            && target.isAlive()
+                            && target != owner);
+
+            for (Entity target : splashTargets) {
+                double dist = Math.sqrt(target.distanceToSqr(pos));
+                if (dist <= magicSplashRadius) {
+                    // 距離減衰の計算：中心なら1.0、端っこなら0.0
+                    double distanceRatio = 1.0 - (dist / magicSplashRadius);
+
+                    // 爆風の最大ダメージは customDamage の 50% に設定
+                    float splashDamage = (float) (this.customDamage * 0.5f * distanceRatio);
+
+                    if (splashDamage > 0.5f) {
+                        // ※Minecraftの仕様上、バニラ爆発と同時にダメージを受けても「高い方のダメージだけ」が適用されるため、二重ヒットしません！
+                        target.hurt(this.damageSources().indirectMagic(this, owner instanceof LivingEntity o ? o : null), splashDamage);
+                    }
+                }
+            }
+        }
+    }
+
+    private void smallImpact(Vec3 pos) {
+        if (this.level() instanceof ServerLevel sl) {
+            // ① 【追加案1】衝突の瞬間にパッと外へ広がる「衝撃の土埃」
+            // POOFはモブが倒れた時などに出る白い煙ですが、速度をつけると土埃が弾け飛ぶ表現にぴったりです。
+            ParticleUtil.sendToAll(sl, ParticleTypes.POOF, pos, 15, 0.5, 0.5, 0.5, 0.1);
+
+            // ② 【リクエスト】ゆっくり漂い、その場に滞留する「濃厚な土埃・粉塵」
+            // CAMPFIRE_COSY_SMOKE
+            ParticleUtil.sendToAll(sl, ParticleTypes.CAMPFIRE_COSY_SMOKE, pos, 20, 0.8, 0.5, 0.8, 0.02);
+
+            // ③ 【リクエスト】衝撃で上空へ巻き上げられる「立ち上る煙」
+            // CAMPFIRE_SIGNAL_SMOKE は高く上がる性質があるため、着弾地点の中心から少しだけ発生させます。
+            ParticleUtil.sendToAll(sl, ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, pos, 8, 0.5, 0.5, 0.5, 0.05);
+
+            // ④ 【追加案2】空気中をふわふわと舞い散る「細かいチリ・灰」
+            // WHITE_ASH（玄武岩デルタで舞っている灰）を広範囲に散らすことで、煙が晴れた後も空気が汚れているようなリアルな余韻が出ます。
+            ParticleUtil.sendToAll(sl, ParticleTypes.WHITE_ASH, pos, 30, 1.5, 1.0, 1.5, 0.0);
+
+            // ※魔法の余韻としての火花（ELECTRIC_SPARK）は少なめに残していますが、
+            // 「完全に物理的な土埃だけにしたい！」という場合は以下の1行を削除してください。
+            ParticleUtil.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, pos, 5, 0.3, 0.3, 0.3, 0.1);
+        }
+    }
+
+    private void barrierBlockEffect(Vec3 pos) {
+        if (this.level() instanceof ServerLevel sl) ParticleUtil.sendToAll(sl, ParticleTypes.FIREWORK, pos, 12, 0.25, 0.25, 0.25, 0.02);
+    }
+
+    private void barrierBreakEffect(Vec3 pos) {
+        if (this.level() instanceof ServerLevel sl) {
+            ParticleUtil.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
+            ParticleUtil.sendToAll(sl, ParticleTypes.FIREWORK, pos, 24, 0.35, 0.35, 0.35, 0.05);
+        }
+    }
+
+    private void startPostHit() {
+        if (this.isStopped()) return;
+        this.setStopped(true);
+        this.postHitLife = POST_HIT_LIFE_TICKS;
+        this.setDeltaMovement(Vec3.ZERO);
+    }
+
+    public Deque<Vec3> getTrail() { return this.trail; }
+    public float getBeamScale() {
+        float scale = (1.0f + (this.spellLevel - 1) * 0.1f) * this.entityData.get(DATA_SCALE);
+        if (this.isStopped() || this.clientStopTicks > 0) {
+            if (this.clientStopTicks > 5) {
+                scale *= (1.0f - Math.min(1.0f, (this.clientStopTicks - 5) / 10.0f));
+            }
+        }
+        return Math.max(0.0f, scale);
+    }
+
     private DefensiveMagicEntity findBarrierOnSegment(Vec3 start, Vec3 end) {
-        List<DefensiveMagicEntity> list = level().getEntitiesOfClass(DefensiveMagicEntity.class, new AABB(start, end).inflate(1.0), e -> !e.isRemoved());
-        DefensiveMagicEntity best = null;
-        double bestDist = Double.MAX_VALUE;
+        List<DefensiveMagicEntity> list = this.level().getEntitiesOfClass(DefensiveMagicEntity.class, new AABB(start, end).inflate(1.0), e -> !e.isRemoved());
+        DefensiveMagicEntity best = null; double bestDist = Double.MAX_VALUE;
         for (DefensiveMagicEntity b : list) {
             var opt = b.getBoundingBox().inflate(0.2).clip(start, end);
             if (opt.isPresent()) {
@@ -221,107 +424,70 @@ public class ZoltraakEntity extends Projectile {
         return best;
     }
 
-    private void spawnFlightParticles(Vec3 from, Vec3 to) {
-        if (!(level() instanceof ServerLevel sl)) return;
-        Vec3 d = to.subtract(from);
-        double len = d.length();
-        if (len < 1e-6) return;
-        Vec3 dir = d.normalize();
-        int n = Mth.clamp((int) (len / SERVER_STEP), 3, 28);
-        Vec3 inc = d.scale(1.0 / n);
-        Vec3 side = dir.cross(Math.abs(dir.y) < 0.99 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
-        Vec3 up = dir.cross(side).normalize();
-
-        Vec3 p = from;
-        for (int i = 0; i < n; i++) {
-            float pulse = 0.85f + 0.25f * Mth.sin((tickCount + i) * 0.35f);
-            ParticleUtil.sendToAll(sl, ParticleTypes.END_ROD, p, 1, 0, 0, 0, 0);
-            Vec3 offset = side.scale(0.12 * pulse);
-            ParticleUtil.sendToAll(sl, ParticleTypes.END_ROD, p.add(offset), 1, 0, 0, 0, 0);
-            ParticleUtil.sendToAll(sl, ParticleTypes.END_ROD, p.subtract(offset), 1, 0, 0, 0, 0);
-
-            if ((i & 1) == 0) {
-                ParticleUtil.sendToAll(sl, WHITE_GLOW, p, 1, 0.02, 0.02, 0.02, 0);
-                double r = 0.28 + 0.22 * pulse;
-                for (int k = 0; k < 3; k++) {
-                    double ang = (tickCount * 0.35 + i * 0.90) + k * 2.10;
-                    Vec3 rp = p.add(side.scale(Math.cos(ang) * r).add(up.scale(Math.sin(ang) * r)));
-                    ParticleUtil.sendToAll(sl, PURPLE_HAZE_SMALL, rp, 1, 0.06, 0.06, 0.06, 0);
-                }
-            }
-            for (int ring = 0; ring < 5; ring++) {
-                double radius = (0.36 + ring * 0.10) * pulse;
-                double ang = (tickCount * 0.6 + i * 0.9 + ring * Math.PI * 0.66);
-                ParticleUtil.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, p.add(side.scale(Math.cos(ang) * radius).add(up.scale(Math.sin(ang) * radius))), 1, 0, 0, 0, 0);
-            }
-            p = p.add(inc);
-        }
+    public void setDamage(float damage) {
+        this.customDamage = damage;
+        this.power = damage;
+        this.maxPierceKills = Math.max(6, (int)(damage * 2.0f));
     }
 
-    private void spawnClientFlightParticles(Vec3 from, Vec3 to) {
-        Vec3 d = to.subtract(from);
-        int n = Mth.clamp((int) (d.length() / CLIENT_STEP), 2, 14);
-        Vec3 inc = d.scale(1.0 / n);
-        Vec3 p = from;
-        for (int i = 0; i < n; i++) {
-            level().addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, 0, 0, 0);
-            p = p.add(inc);
-        }
+    public float getDamage() {
+        return this.customDamage;
     }
 
-    private void smallImpact(Vec3 pos) {
-        if (!(level() instanceof ServerLevel sl)) return;
-
-        ParticleUtil.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
-        ParticleUtil.sendToAll(sl, ParticleTypes.ELECTRIC_SPARK, pos, 25, 0.3, 0.3, 0.3, 0.1);
-        ParticleUtil.sendToAll(sl, ParticleTypes.EXPLOSION, pos, 1, 0, 0, 0, 0); // 爆発エフェクト追加
-
-        Entity owner = getOwner();
-        if (owner instanceof LivingEntity living && living.distanceToSqr(pos) < 9.0) { // 判定距離を少し広げた(半径3ブロック)
-            Vec3 currentVel = living.getDeltaMovement();
-
-            // 地面撃ちの跳ね返り強度
-            double groundBoost = 1.1;
-
-            // 落下中でも強引に上に押し上げる
-            living.setDeltaMovement(currentVel.x, groundBoost, currentVel.z);
-            living.hurtMarked = true;
-            living.resetFallDistance();
-
-            // サーバー側で強制的に位置を更新させるためのパケット送信フラグ
-            living.hasImpulse = true;
-        }
+    // ★追加：パターンのSetter/Getter
+    public void setSourcePattern(ResourceLocation id) {
+        this.sourcePatternId = id;
     }
 
-    private void barrierBlockEffect(Vec3 pos) {
-        if (!(level() instanceof ServerLevel sl)) return;
-        ParticleUtil.sendToAll(sl, ParticleTypes.FIREWORK, pos, 12, 0.25, 0.25, 0.25, 0.02);
+    public ResourceLocation getSourcePattern() {
+        return this.sourcePatternId;
     }
 
-    private void barrierBreakEffect(Vec3 pos) {
-        if (!(level() instanceof ServerLevel sl)) return;
-        ParticleUtil.sendToAll(sl, ParticleTypes.FLASH, pos, 1, 0, 0, 0, 0);
-        ParticleUtil.sendToAll(sl, ParticleTypes.FIREWORK, pos, 24, 0.35, 0.35, 0.35, 0.05);
+    @Override
+    public boolean isPushable() {
+        return false; // ★ super ではなく、直接 false を返す！
     }
 
-    private void startPostHit(boolean defended) {
-        if (stopped) return;
-        stopped = true;
-        postHitLife = POST_HIT_LIFE_TICKS;
-        this.setDeltaMovement(Vec3.ZERO);
+    @Override
+    public boolean isPickable() {
+        return false; // ★ こちらも同様に false を返す！
     }
 
-    private void pushTrailPoint(Vec3 pos) {
-        trail.addLast(pos);
-        if (trail.size() > MAX_TRAIL_POINTS) trail.removeFirst();
+    // ★追加：他のエンティティから当たり判定として認識されなくする
+    @Override
+    public boolean canBeCollidedWith() {
+        return false;
     }
 
-    public float getDamage() { return 24.0f + (spellLevel - 1) * 3.5f; }
-    private static float getBasePower(int spellLevel) { return 24.0f + (spellLevel - 1) * 4.0f; }
-    private static double getSpeed(int spellLevel) { return 3.6 + Math.min(1.2, (spellLevel - 1) * 0.05); }
+    // ★追加：このエンティティ自身も、他のエンティティに衝突しに行かない
+    @Override
+    public boolean canCollideWith(@NotNull Entity entity) {
+        return false;
+    }
 
-    @Override protected void defineSynchedData() {}
     @Override public @NotNull Packet<ClientGamePacketListener> getAddEntityPacket() { return NetworkHooks.getEntitySpawningPacket(this); }
-    @Override protected void addAdditionalSaveData(@NotNull CompoundTag tag) { tag.putInt("Life", life); tag.putInt("SpellLevel", spellLevel); }
-    @Override protected void readAdditionalSaveData(@NotNull CompoundTag tag) { life = tag.getInt("Life"); spellLevel = tag.getInt("SpellLevel"); }
+
+    @Override
+    protected void addAdditionalSaveData(@NotNull CompoundTag tag) {
+        tag.putInt("Life", this.life);
+        tag.putInt("SpellLevel", this.spellLevel);
+        tag.putFloat("Scale", this.entityData.get(DATA_SCALE));
+        tag.putBoolean("Stopped", this.isStopped());
+        // ★保存処理の追加
+        if (this.sourcePatternId != null) {
+            tag.putString("SourcePatternId", this.sourcePatternId.toString());
+        }
+    }
+
+    @Override
+    protected void readAdditionalSaveData(@NotNull CompoundTag tag) {
+        this.life = tag.getInt("Life");
+        this.spellLevel = tag.getInt("SpellLevel");
+        if (tag.contains("Scale")) this.setScaleMultiplier(tag.getFloat("Scale"));
+        if (tag.contains("Stopped")) this.setStopped(tag.getBoolean("Stopped"));
+        // ★読み込み処理の追加
+        if (tag.contains("SourcePatternId")) {
+            this.sourcePatternId = ResourceLocation.tryParse(tag.getString("SourcePatternId"));
+        }
+    }
 }

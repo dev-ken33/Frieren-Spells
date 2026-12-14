@@ -45,14 +45,15 @@ public class MagicCircleRenderer extends GeoEntityRenderer<MagicCircleEntity> {
 
         float scale = e.getScale();
 
-        pose.translate(0, -1.2d, -0.2d);
+        // ピボット（軸の中心）を中心位置に固定する
         pose.scale(scale, scale, scale);
-
+        // モデルの高さの半分（-0.5ブロック分）だけ下にずらしてから描画することで、
+        // 常にモデルの中心がエンティティの座標(pos)と一致するようになります。
+        pose.translate(0d, -1.3d, -0.2d);
 
         super.render(e, yaw, partial, pose, buf, packedLight);
 
         pose.popPose();
-
     }
 
     @Override
@@ -61,7 +62,7 @@ public class MagicCircleRenderer extends GeoEntityRenderer<MagicCircleEntity> {
     }
 
 
-
+    // ★修正: 魔法陣も水・雲の手前＆暗闇で光る最強の描画レイヤーに変更
     private static RenderType additiveDepth(ResourceLocation tex) {
         var state = RenderType.CompositeState.builder()
                 .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorTexShader))
@@ -72,7 +73,7 @@ public class MagicCircleRenderer extends GeoEntityRenderer<MagicCircleEntity> {
                             RenderSystem.enableBlend();
                             RenderSystem.blendFuncSeparate(
                                     GlStateManager.SourceFactor.SRC_ALPHA,
-                                    GlStateManager.DestFactor.ONE,
+                                    GlStateManager.DestFactor.ONE, // 加算合成で光らせる
                                     GlStateManager.SourceFactor.ONE,
                                     GlStateManager.DestFactor.ONE
                             );
@@ -82,15 +83,14 @@ public class MagicCircleRenderer extends GeoEntityRenderer<MagicCircleEntity> {
                 .setDepthTestState(new RenderStateShard.DepthTestStateShard("lequal", GL11.GL_LEQUAL))
                 .setCullState(new RenderStateShard.CullStateShard(false))
                 .setWriteMaskState(new RenderStateShard.WriteMaskStateShard(true, true))
-                .setLightmapState(new RenderStateShard.LightmapStateShard(true))
+                // ★修正: 周囲の明るさを無視して、自らMAXで光るように false に変更！
+                .setLightmapState(new RenderStateShard.LightmapStateShard(false))
                 .createCompositeState(true);
 
         return RenderType.create(
                 "magic_circle_additive_depth",
                 DefaultVertexFormat.POSITION_COLOR_TEX,
-                VertexFormat.Mode.QUADS, 256, false, true, state
+                VertexFormat.Mode.QUADS, 256, false, true, state // 最後から2番目をfalse, 最後をtrueにしてソートをかける
         );
     }
-
-
 }

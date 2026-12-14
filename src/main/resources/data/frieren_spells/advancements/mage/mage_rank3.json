@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/mage_rank4",
+  "display": {
+    "icon": { "item": "minecraft:gold_ingot" },
+    "title": { "translate": "advancements.frieren_spells.mage.rank3.title", "fallback": "3級魔法使い" },
+    "description": { "translate": "advancements.frieren_spells.mage.rank3.description", "fallback": "メイジレベル25到達。熟練の域に達しつつある。" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

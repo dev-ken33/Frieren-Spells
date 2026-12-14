@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/mage_rank2",
+  "display": {
+    "icon": { "item": "minecraft:nether_star" },
+    "title": { "translate": "advancements.frieren_spells.mage.rank1.title", "fallback": "1級魔法使い" },
+    "description": { "translate": "advancements.frieren_spells.mage.rank1.description", "fallback": "メイジレベル60到達。大陸最高峰の魔法使い。" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

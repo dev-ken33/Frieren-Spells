@@ -9,95 +9,131 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 独自飛行魔法 (Custom Flight Magic)
- * バニラの飛行能力を使わず、エンティティのベクトル(DeltaMovement)を直接操作します。
- */
 public class FlightMagicSpell extends AbstractSupportSpell {
 
+    // SupportSpellStateC2S と同じキーに揃える
+    private static final String KEY_INPUT = "frieren_v_input";
+    private static final String KEY_LAST_TICK = "frieren_last_input_tick";
+
     public FlightMagicSpell() {
-        super(Main.id("flight_magic"), SpellType.COMBAT_SUPPORT, 30.0f, 10f);
+        super(Main.id("flight_magic"), SpellType.COMBAT_SUPPORT, 20.0f, 15f);
     }
+
     @Override
     public boolean isToggle() {
-        return true;
+        return super.isToggle();
     }
+
+    @Override
+    public int getRequiredRankForNoStaff() { return 3; }
 
     @Override
     public void onStartCast(Level level, int proficiency, LivingEntity caster, boolean isShiftDown) {
-        // 発動時の演出（音など）をここに
+        if (caster instanceof Player p) {
+            // 重力を無効化して安定させる
+            p.setNoGravity(true);
+
+            // ★保険：開始時に入力を初期化（古い1/-1が残っていた場合の対策）
+            p.getPersistentData().putFloat(KEY_INPUT, 0f);
+            p.getPersistentData().putLong(KEY_LAST_TICK, level.getGameTime());
+        }
     }
 
     @Override
     public void onTickCast(Level level, int proficiency, LivingEntity caster, boolean isShiftDown) {
         if (!(caster instanceof Player player)) return;
 
-        // 1. マナ消費チェック
-        float costMultiplier = 1.0f - (proficiency * 0.05f);
-        float currentCost = this.getTickManaCost() * costMultiplier;
-
-        if (CapUtil.getMana(player) < currentCost) {
-            this.onEndCast(level, proficiency, player);
-            CapUtil.setSpellActive(player, this.getId(), false);
+        // 集中中は完全停止（ただし入力は残り得るので止める）
+        if (CapUtil.isConcentrating(player, this.getId())) {
+            player.setDeltaMovement(0, 0, 0);
+            player.fallDistance = 0;
+            if (!level.isClientSide) player.hurtMarked = true;
             return;
         }
-        CapUtil.consumeMana(player, currentCost);
 
-        // 2. 独自飛行ロジック (ベクトル操作)
-        Vec3 motion = player.getDeltaMovement();
+        // -------------------------------------------------
+        // ★垂直入力は NBT から読む（player.yyaは使わない）
+        // + タイムアウト（入力が届かないなら 0 とみなす）
+        // -------------------------------------------------
+        float vInput = player.getPersistentData().getFloat(KEY_INPUT);
+        long lastTick = player.getPersistentData().getLong(KEY_LAST_TICK);
+        if (level.getGameTime() - lastTick > 2) { // 2tick=0.1秒
+            vInput = 0f;
+        }
 
-        // --- 重力減衰 ---
-        // 垂直方向の速度を維持しつつ、自然な浮遊感を出す（0.08の重力を打ち消す）
-        double dy = motion.y;
-        if (dy < 0) dy *= 0.5; // 落下をゆっくりにする
-        dy += 0.05; // わずかな浮力
-        if (dy > 0.5) dy = 0.5; // 上昇速度制限
+        // 水平入力は SupportSpellStateC2S で sp.zza / sp.xxa を同期している想定
+        float fInput = player.zza;
+        float sInput = player.xxa;
 
-        // --- 加速ロジック ---
-        // 熟練度で最高速度と加速力を変える
-        double accel = 0.08 + (proficiency * 0.01);
-        double speedLimit = 0.6 + (proficiency * 0.1);
+        // -------------------------------------------------
+        // 移動パラメータ
+        // -------------------------------------------------
+        double maxSpeed = 0.6 + (proficiency * 0.4);
+        double accel = 0.10;
+        double friction = 0.91;
+        Vec3 cur = player.getDeltaMovement();
 
-        // プレイヤーの入力方向（移動キー）を取得
-        // zza: 前後入力, xxa: 左右入力
-        float forward = player.zza;
-        float side = player.xxa;
-
-        if (forward != 0 || side != 0) {
-            // 視線方向のベクトルを取得
-            Vec3 look = player.getLookAngle();
-            // 入力に応じた推進ベクトルを計算
-            Vec3 thrust = look.scale(forward * accel);
-
-            // ベクトルを合成
-            motion = motion.add(thrust);
+        // 向いている方向
+        Vec3 look = player.getLookAngle();
+        Vec3 flatLook = new Vec3(look.x, 0, look.z);
+        if (flatLook.lengthSqr() < 1.0e-6) {
+            flatLook = Vec3.directionFromRotation(0, player.getYRot());
         } else {
-            // 入力がない時は緩やかに減速（空中停止）
-            motion = motion.multiply(0.9, 0.9, 0.9);
+            flatLook = flatLook.normalize();
         }
 
-        // --- 速度制限 (Speed Clamp) ---
-        if (motion.length() > speedLimit) {
-            motion = motion.scale(speedLimit / motion.length());
+        Vec3 sideDir = new Vec3(-flatLook.z, 0, flatLook.x);
+        Vec3 moveVec = flatLook.scale(fInput).add(sideDir.scale(-sInput));
+
+        // 水平速度（摩擦→加速）
+        double nextX = cur.x * friction;
+        double nextZ = cur.z * friction;
+
+        if (moveVec.lengthSqr() > 0) {
+            Vec3 a = moveVec.normalize().scale(accel);
+            nextX += a.x;
+            nextZ += a.z;
         }
 
-        // 最終的な動きをセット
-        player.setDeltaMovement(motion.x, dy, motion.z);
+        // 垂直速度：入力がないなら 0（noGravityなのでこれで完全停止）
+        double nextY = 0.0;
+        if (vInput > 0.1f) nextY = 0.4;
+        else if (vInput < -0.1f) nextY = -0.4;
 
-        // 3. 付随処理
-        player.fallDistance = 0; // 落下ダメージ無効
-
-        // サーバー側で位置を強制同期
-        if (!level.isClientSide) {
-            player.hurtMarked = true;
+        // 最大速度制限
+        double hSpeed = Math.sqrt(nextX * nextX + nextZ * nextZ);
+        if (hSpeed > maxSpeed) {
+            nextX = (nextX / hSpeed) * maxSpeed;
+            nextZ = (nextZ / hSpeed) * maxSpeed;
         }
+
+        // 適用
+        player.setDeltaMovement(nextX, nextY, nextZ);
+        player.fallDistance = 0;
+
+        // 地面からの離脱（上昇入力があるときだけ）
+        if (player.onGround() && vInput > 0.1f) {
+            player.setOnGround(false);
+            player.setPos(player.getX(), player.getY() + 0.1, player.getZ());
+        }
+
+        if (!level.isClientSide) player.hurtMarked = true;
     }
 
     @Override
     public void onEndCast(Level level, int proficiency, LivingEntity caster) {
-        if (caster instanceof Player player) {
-            // 魔法解除時に慣性を少し残して、急停止させない
-            player.setDeltaMovement(player.getDeltaMovement().scale(0.5));
+        if (caster instanceof Player p) {
+            p.setNoGravity(false);
+            p.setDeltaMovement(p.getDeltaMovement().scale(0.5));
+
+            // ★解除時は入力を確実に0
+            p.getPersistentData().putFloat(KEY_INPUT, 0f);
+            p.getPersistentData().putLong(KEY_LAST_TICK, level.getGameTime());
+
+            // バニラ入力も一応クリア
+            p.zza = 0f;
+            p.xxa = 0f;
+            p.yya = 0f;
         }
     }
 }

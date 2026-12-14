@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/learn_magic",
+  "display": {
+    "icon": { "item": "minecraft:enchanted_book" },
+    "title": { "translate": "advancements.frieren_spells.mage.mastery.title", "fallback": "魔法収集家" },
+    "description": { "translate": "advancements.frieren_spells.mage.mastery.description", "fallback": "すべての魔法を習得する" },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

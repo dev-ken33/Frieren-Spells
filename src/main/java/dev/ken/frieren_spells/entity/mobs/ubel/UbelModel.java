@@ -47,6 +47,6 @@ public class UbelModel extends GeoModel<UbelEntity> {
     @Override
     public ResourceLocation getAnimationResource(UbelEntity animatable) {
         // ユーベル専用のアニメーション、または mage_animation の流用
-        return Main.id("animations/mage_animation.json");
+        return Main.id("animations/mage.animation.json");
     }
 }

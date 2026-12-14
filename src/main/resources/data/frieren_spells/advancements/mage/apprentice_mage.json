@@ -1,0 +1,21 @@
+{
+  "parent": "frieren_spells:mage/mage_root",
+  "display": {
+    "icon": { "item": "frieren_spells:frieren_staff" },
+    "title": { "translate": "advancements.frieren_spells.mage.apprentice.title", "fallback": "見習い魔法使い" },
+    "description": { "translate": "advancements.frieren_spells.mage.apprentice.description", "fallback": "魔法の杖を作成する" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "has_staff": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          { "items": [ "frieren_spells:apprentice_staff" ] }
+        ]
+      }
+    }
+  }
+}

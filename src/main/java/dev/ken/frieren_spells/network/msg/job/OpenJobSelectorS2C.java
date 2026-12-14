@@ -10,12 +10,15 @@ import java.util.function.Supplier;
 public enum OpenJobSelectorS2C {
     INSTANCE;
 
+    @SuppressWarnings("unused")
     public static void encode(OpenJobSelectorS2C msg, FriendlyByteBuf buf) {}
 
+    @SuppressWarnings("unused")
     public static OpenJobSelectorS2C decode(FriendlyByteBuf buf) {
         return INSTANCE;
     }
 
+    @SuppressWarnings("unused")
     public static void handle(OpenJobSelectorS2C msg, Supplier<NetworkEvent.Context> ctx) {
         var c = ctx.get();
         // クライアント側で JobSelectScreen を開く

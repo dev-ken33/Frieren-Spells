@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:story/story_root",
+  "display": {
+    "icon": { "item": "minecraft:zombie_head" },
+    "title": { "translate": "advancements.frieren_spells.story.qual.title", "fallback": "腐敗の賢老 [WIP]" },
+    "description": { "translate": "advancements.frieren_spells.story.qual.description", "fallback": "クヴァールを討伐し、人類の魔法の歴史を塗り替える" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

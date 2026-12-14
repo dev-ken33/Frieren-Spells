@@ -31,55 +31,30 @@ public record ChooseRaceC2S(int raceId) {
         c.enqueueWork(() -> sp.getCapability(StatusProvider.CAP).ifPresent(statusData -> {
             if (statusData.hasChosen()) return;
 
-            // あなたの作った fromId を使用
             RaceType chosen = RaceType.fromId(msg.raceId());
 
+            // 1. 種族を決定
             statusData.setRace(chosen);
             statusData.setChosen(true);
 
-            // 種族ごとのパラメータ設定
-            // Enum側にメソッドを作らなくても、ここで分岐させれば安全に動きます
-            switch (chosen) {
-                case DEMON -> {
-                    statusData.setMaxMana(2000.0f);
-                    statusData.setRegenPerTick(0.12f);
-                    statusData.setMagicAttack(2.5f);    // 標準の2.5倍の威力
-                    statusData.setMagicDefense(0.5f);   // 魔法に弱い（ダメージを受けやすい）
-                    statusData.setLevel(1);
-                }
-                case ELF -> {
-                    statusData.setMaxMana(1500.0f);
-                    statusData.setRegenPerTick(0.25f);
-                    statusData.setMagicAttack(1.5f);
-                    statusData.setMagicDefense(3.0f);   // 鉄壁の魔法防御
-                    statusData.setLevel(1);
-                }
-                case HUMAN -> {
-                    statusData.setMaxMana(100.0f);
-                    statusData.setRegenPerTick(0.05f);
-                    statusData.setMagicAttack(1.0f);
-                    statusData.setMagicDefense(1.0f);
-                    statusData.setLevel(1);
-                }
-                case DWARF -> {
-                    statusData.setMaxMana(0);
-                    statusData.setRegenPerTick(0);
-                    statusData.setMagicAttack(0);
-                    statusData.setMagicDefense(1.0f);
-                    statusData.setLevel(1);
-                }
-                case NONE -> {
-                    statusData.setMaxMana(0);
-                    statusData.setRegenPerTick(0);
-                    statusData.setMagicAttack(0);
-                    statusData.setMagicDefense(0);
-                    statusData.setLevel(0);
-                }
-            }
+            // 2. レベルと経験値、ポイントを初期化
+            statusData.setLevel(1);
+            statusData.setExp(0);
+            statusData.setStatusPoints(0);
+            statusData.setAbilityPoints(0);
 
-            statusData.setMana(0.0f);
+            // 3. 一旦すべてのステータス割り振りをリセット（初期はポイントを振らない）
+            statusData.getAllStatLevels().clear();
 
-            // 全データをクライアントへ同期
+            // 4. ★ここで新しいステータスシステムに再計算を依頼！
+            // (種族ごとの強さの違いは、StatusDataの中で自動計算されます)
+            statusData.recalculateStats(sp);
+
+            // 5. 計算された正しい最大値で現在値を全回復
+            statusData.setMana(statusData.getEffectiveStatus().getMaxMana());
+            statusData.setStamina(statusData.getEffectiveStatus().getMaxStamina());
+
+            // 6. 全データをクライアントへ同期
             statusData.syncAll(sp);
 
             ModNet.CHANNEL.send(

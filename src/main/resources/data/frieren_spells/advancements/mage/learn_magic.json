@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/mage_root",
+  "display": {
+    "icon": { "item": "frieren_spells:spellbook_zoltraak" },
+    "title": { "translate": "advancements.frieren_spells.mage.learn.title", "fallback": "真理の片鱗" },
+    "description": { "translate": "advancements.frieren_spells.mage.learn.description", "fallback": "魔導書を入手して魔法を習得する" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

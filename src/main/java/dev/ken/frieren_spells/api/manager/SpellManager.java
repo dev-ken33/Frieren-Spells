@@ -1,25 +1,62 @@
 package dev.ken.frieren_spells.api.manager;
 
-import dev.ken.frieren_spells.api.caps.status.IStatusData;
-import dev.ken.frieren_spells.api.spell.AbstractSpell;           // ★追加
-import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
-import dev.ken.frieren_spells.api.caps.spell.ISpellData;
 import dev.ken.frieren_spells.api.attack_pattern.AttackPatternData;
-import dev.ken.frieren_spells.api.attack_pattern.BaseAttackPattern;
-import dev.ken.frieren_spells.api.attack_pattern.ModifiedAttackPattern;
+import dev.ken.frieren_spells.api.attack_pattern.SpellAttackPattern;
+import dev.ken.frieren_spells.api.caps.spell.ISpellData;
+import dev.ken.frieren_spells.api.caps.status.IStatusData;
+import dev.ken.frieren_spells.api.spell.AbstractAttackSpell;
+import dev.ken.frieren_spells.api.spell.AbstractSpell;
+import dev.ken.frieren_spells.api.spell.AbstractSupportSpell;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 public final class SpellManager {
 
     private static final float MIN_MANA_COST = 1.0f;
-    private static final int MIN_CAST = 5;       // ticks
-    private static final int MIN_COOLDOWN = 10;  // ticks
+    private static final int MIN_CAST = 5;       // ticks (攻撃魔法用)
+    private static final int MIN_COOLDOWN = 10;  // ticks (攻撃魔法用)
 
+    // ====================================================================
+    // サーバー側のクールダウン管理
+    // ====================================================================
+    private static final Map<UUID, Map<ResourceLocation, Integer>> SERVER_COOLDOWNS = new HashMap<>();
+
+    public static void tickCooldowns(ServerPlayer player) {
+        Map<ResourceLocation, Integer> cds = SERVER_COOLDOWNS.get(player.getUUID());
+        if (cds == null) return;
+
+        cds.entrySet().removeIf(e -> {
+            int v = e.getValue() - 1;
+            if (v <= 0) return true;
+            e.setValue(v);
+            return false;
+        });
+    }
+
+    public static boolean isOnCooldown(ServerPlayer player, ResourceLocation spellId) {
+        Map<ResourceLocation, Integer> cds = SERVER_COOLDOWNS.get(player.getUUID());
+        return cds != null && cds.getOrDefault(spellId, 0) > 0;
+    }
+
+    public static void setCooldown(ServerPlayer player, ResourceLocation spellId, int ticks) {
+        SERVER_COOLDOWNS.computeIfAbsent(player.getUUID(), k -> new HashMap<>()).put(spellId, ticks);
+    }
+
+    public static void clearPlayerCooldowns(UUID playerId) {
+        SERVER_COOLDOWNS.remove(playerId);
+    }
+
+    // ====================================================================
+    // 魔法のステータス計算（熟練度 ＆ 精神力 反映版）
+    // ====================================================================
     private SpellManager() {}
 
     public record Result(
@@ -27,103 +64,182 @@ public final class SpellManager {
             int castTime,
             int cooldown,
             ResourceLocation spellId,
-            ResourceLocation basePatternId,
-            List<ResourceLocation> modifierPatternIds
+            @Nullable ResourceLocation appliedPatternId
     ) {}
 
-    // ★引数を AbstractSpell に変更
+    // --- 倍率計算ロジック ---
+
+    /**
+     * 補助魔法のレベルによる増加倍率を計算します。
+     * 例：Lv1で1.0倍、Lvが1上がるごとに +5% 増加する
+     */
+    private static float calculateLevelMultiplier(int level) {
+        return 1.0f + (Math.max(0, level - 1) * 0.05f);
+    }
+
+    /**
+     * パーセンテージ(%)を、掛け算用の倍率(Multiplier)に変換します。
+     * 例: 20.0%軽減 -> 0.8倍 に変換。最大90%軽減(0.1)までに制限。
+     */
+    private static float getReductionMultiplier(float percent) {
+        return Math.max(0.1f, (100.0f - percent) / 100.0f);
+    }
+
     public static Result computeAll(
             AbstractSpell spell,
-            Player player,
+            @Nullable Player player,
             ISpellData spellData,
             IStatusData statusData
     ) {
-        ResourceLocation spellId = spell.getId();
-        int masteryLevel = spellData.getProficiency(spellId);
-
-        // 1) 元のSpell基準値 (AbstractSpellのメソッドとして取得)
-        float baseManaRef = Math.max(1.0f, spell.getManaCost(masteryLevel));
-        int baseCastRef = Math.max(1, spell.getCastTime());
-        int baseCdRef   = Math.max(1, spell.getCooldown());
-
-        // 2) 熟練/ステータス補正
-        float spellManaMul = getSpellManaMultiplier(masteryLevel);
-        float mageManaMul  = getMageManaMultiplier(statusData.getLevel());
-
-        // --- 種族補正 (RaceTypeの列挙型に応じてここで数値を決める) ---
-        float raceManaMul = 1.0f;
-        if (statusData.getRace() != null) {
-            switch (statusData.getRace()) {
-                case ELF:   raceManaMul = 0.8f; break; // エルフは20%効率化
-                case DEMON: raceManaMul = 1.2f; break; // 魔族は消費増
-                case HUMAN:
-                default:    raceManaMul = 1.0f; break;
-            }
+        if (spell == null) {
+            return new Result(MIN_MANA_COST, MIN_CAST, MIN_COOLDOWN, null, null);
         }
 
-        float spellCastMul = Math.max(0.6f, 1.0f - masteryLevel * 0.02f);
-        float mageCastMul  = Math.max(0.7f, 1.0f - statusData.getLevel() * 0.003f);
+        ResourceLocation spellId = spell.getId();
+        int masteryLevel = spellData.getSpellLevel(spellId); // 魔法自体の研究レベル
 
-        float spellCdMul = Math.max(0.6f, 1.0f - masteryLevel * 0.025f);
-        float mageCdMul  = Math.max(0.7f, 1.0f - statusData.getLevel() * 0.0025f);
+        // ステータス（精神力・レベル）による全体軽減率を取得して倍率化
+        float globalManaRed = getReductionMultiplier(statusData.getGlobalManaReductionPercent());
+        float globalCastRed = getReductionMultiplier(statusData.getGlobalCastReductionPercent());
+        float globalCdRed   = getReductionMultiplier(statusData.getGlobalCooldownReductionPercent());
 
-        float manaMul = spellManaMul * mageManaMul * raceManaMul;
-        float castMul = spellCastMul * mageCastMul;
-        float cdMul   = spellCdMul * mageCdMul;
+        if (spell instanceof AbstractSupportSpell supportSpell) {
+            // ==========================================
+            // ★ 補助魔法の計算ルート
+            // ==========================================
+            float levelMultiplier = calculateLevelMultiplier(masteryLevel);
+            float baseMana = Math.max(1.0f, spell.getManaCost(masteryLevel));
 
-        // 3) AttackPattern計算 (★ここから攻撃魔法専用の処理)
-        BaseAttackPattern basePattern = null;
-        ResourceLocation basePatternId = null;
-        List<ResourceLocation> modifierIds = new ArrayList<>();
+            // 基礎魔力 × レベル補正 × 全体魔力軽減
+            float finalMana = Math.max(0.1f, baseMana * levelMultiplier * globalManaRed);
 
-        // ★もしこの魔法が「攻撃魔法」だったら、パターンの補正も計算する
-        if (spell instanceof AbstractAttackSpell attackSpell) {
-            AttackPatternData ap = spellData.getAttackPattern(spellId);
+            int finalCast = Math.max(0, spell.getCastTime());
+            int finalCd = Math.max(0, spell.getCooldown());
 
-            if (ap != null && ap.getBasePatternId() != null) {
-                basePattern = findBaseById(attackSpell, ap.getBasePatternId());
-            } else {
-                int idx = spellData.getAttackPatternIndex(spellId);
-                basePattern = findBaseByIndex(attackSpell, idx);
-            }
+            return new Result(finalMana, finalCast, finalCd, spellId, null);
 
-            if (basePattern != null) {
-                basePatternId = basePattern.getId();
+        } else if (spell instanceof AbstractAttackSpell attackSpell) {
+            // ==========================================
+            // ★ 攻撃魔法の計算ルート
+            // ==========================================
+            float baseManaRef = Math.max(1.0f, spell.getManaCost(masteryLevel));
+            int baseCastRef   = Math.max(1, spell.getCastTime());
+            int baseCdRef     = Math.max(1, spell.getCooldown());
 
-                float manaByPattern = Math.max(1.0f, basePattern.computeManaCost(attackSpell, masteryLevel));
-                int castByPattern = Math.max(1, basePattern.computeCastTime(attackSpell));
-                int cdByPattern   = Math.max(1, basePattern.computeCooldown(attackSpell));
+            ResourceLocation appliedPatternId = null;
+            float patternManaMul = 1.0f;
+            float patternCastMul = 1.0f;
+            float patternCdMul   = 1.0f;
 
-                manaMul *= (manaByPattern / baseManaRef);
-                castMul *= (castByPattern / (float) baseCastRef);
-                cdMul   *= (cdByPattern   / (float) baseCdRef);
-            }
+            List<SpellAttackPattern> usablePatterns = attackSpell.getAvailablePatterns().stream()
+                    .filter(p -> p.isUsableFor(masteryLevel))
+                    .toList();
 
-            if (ap != null && basePattern != null && basePattern.allowModifiers()) {
-                for (ResourceLocation mid : ap.getModifierPatternIds()) {
-                    if (mid == null) continue;
-                    ModifiedAttackPattern mod = findModifierById(attackSpell, mid);
-                    if (mod == null) continue;
+            SpellAttackPattern selectedPattern = null;
 
-                    modifierIds.add(mod.getId());
-                    manaMul *= mod.getManaMul();
-                    castMul *= mod.getCastTimeMul();
-                    cdMul   *= mod.getCooldownMul();
+            if (!usablePatterns.isEmpty()) {
+                AttackPatternData apData = spellData.getAttackPattern(spellId);
+
+                if (apData != null && apData.getPatternId() != null) {
+                    selectedPattern = usablePatterns.stream()
+                            .filter(p -> p.getId().equals(apData.getPatternId()))
+                            .findFirst()
+                            .orElse(null);
+                }
+
+                if (selectedPattern == null) {
+                    int idx = spellData.getAttackPatternIndex(spellId);
+                    selectedPattern = usablePatterns.get(Mth.positiveModulo(idx, usablePatterns.size()));
                 }
             }
+
+            // パターンの熟練度による補正
+            float profManaInc = 1.0f;
+            float profCastRed = 1.0f;
+            float profCdRed   = 1.0f;
+
+            if (selectedPattern != null) {
+                appliedPatternId = selectedPattern.getId();
+                patternManaMul = selectedPattern.getManaMul();
+                patternCastMul = selectedPattern.getCastTimeMul();
+                patternCdMul   = selectedPattern.getCooldownMul();
+
+                // 熟練度レベルによる増減率を StatusData から取得
+                profManaInc = 1.0f + (statusData.getPatternManaIncreasePercent(appliedPatternId) / 100.0f);
+                profCastRed = getReductionMultiplier(statusData.getPatternCastReductionPercent(appliedPatternId));
+                profCdRed   = getReductionMultiplier(statusData.getPatternCooldownReductionPercent(appliedPatternId));
+            }
+
+            // 最終計算: 基礎 * パターン倍率 * 熟練度補正 * グローバルステータス補正
+            float finalMana = Math.max(MIN_MANA_COST, baseManaRef * patternManaMul * profManaInc * globalManaRed);
+            int finalCast   = Math.max(MIN_CAST, Math.round(baseCastRef * patternCastMul * profCastRed * globalCastRed));
+            int finalCd     = Math.max(MIN_COOLDOWN, Math.round(baseCdRef * patternCdMul * profCdRed * globalCdRed));
+
+            return new Result(finalMana, finalCast, finalCd, spellId, appliedPatternId);
         }
 
-        // 4) 最終値計算
-        float finalMana = Math.max(MIN_MANA_COST, baseManaRef * manaMul);
-        int finalCast = Math.max(MIN_CAST, Math.round(baseCastRef * castMul));
-        int finalCd   = Math.max(MIN_COOLDOWN, Math.round(baseCdRef * cdMul));
-
-        return new Result(finalMana, finalCast, finalCd, spellId, basePatternId, modifierIds);
+        return new Result(MIN_MANA_COST, MIN_CAST, MIN_COOLDOWN, spellId, null);
     }
 
-    // --- 互換API --- (★ここも AbstractSpell に変更)
+    // ====================================================================
+    // UIプレビュー用API（現在装備中のパターンを無視して、指定したパターンで計算）
+    // ====================================================================
+
+    public static int calculatePreviewManaCost(AbstractSpell spell, IStatusData statusData, @Nullable SpellAttackPattern targetPattern) {
+        int masteryLevel = statusData.getSpellLevel(spell.getId());
+        float baseMana = Math.max(1.0f, spell.getManaCost(masteryLevel));
+        float globalManaRed = getReductionMultiplier(statusData.getGlobalManaReductionPercent());
+
+        if (spell instanceof AbstractSupportSpell) {
+            float levelMultiplier = calculateLevelMultiplier(masteryLevel);
+            return (int) Math.max(1, baseMana * levelMultiplier * globalManaRed);
+        } else {
+            float patternMul = targetPattern != null ? targetPattern.getManaMul() : 1.0f;
+            float profManaInc = targetPattern != null ? 1.0f + (statusData.getPatternManaIncreasePercent(targetPattern.getId()) / 100.0f) : 1.0f;
+            return (int) Math.max(MIN_MANA_COST, baseMana * patternMul * profManaInc * globalManaRed);
+        }
+    }
+
+    public static int calculatePreviewCastTime(AbstractSpell spell, IStatusData statusData, @Nullable SpellAttackPattern targetPattern) {
+        if (spell instanceof AbstractSupportSpell) {
+            return Math.max(0, spell.getCastTime());
+        }
+
+        int baseCast = Math.max(1, spell.getCastTime());
+        float globalCastRed = getReductionMultiplier(statusData.getGlobalCastReductionPercent());
+        float patternMul = targetPattern != null ? targetPattern.getCastTimeMul() : 1.0f;
+        float profCastRed = targetPattern != null ? getReductionMultiplier(statusData.getPatternCastReductionPercent(targetPattern.getId())) : 1.0f;
+
+        return Math.max(MIN_CAST, Math.round(baseCast * patternMul * profCastRed * globalCastRed));
+    }
+
+    public static int calculatePreviewCooldown(AbstractSpell spell, IStatusData statusData, @Nullable SpellAttackPattern targetPattern) {
+        if (spell instanceof AbstractSupportSpell) {
+            return Math.max(0, spell.getCooldown());
+        }
+
+        int baseCd = Math.max(1, spell.getCooldown());
+        float globalCdRed = getReductionMultiplier(statusData.getGlobalCooldownReductionPercent());
+        float patternMul = targetPattern != null ? targetPattern.getCooldownMul() : 1.0f;
+        float profCdRed = targetPattern != null ? getReductionMultiplier(statusData.getPatternCooldownReductionPercent(targetPattern.getId())) : 1.0f;
+
+        return Math.max(MIN_COOLDOWN, Math.round(baseCd * patternMul * profCdRed * globalCdRed));
+    }
+
+    // --- 互換API ---
     public static float calculateManaCost(AbstractSpell spell, Player player, ISpellData spellData, IStatusData statusData) {
         return computeAll(spell, player, spellData, statusData).manaCost();
+    }
+
+    public static float calculateTickManaCost(AbstractSupportSpell spell, Player player, ISpellData spellData, IStatusData statusData) {
+        float baseTick = spell.getTickManaCost();
+        if (baseTick <= 0) return 0f;
+
+        int masteryLevel = spellData.getSpellLevel(spell.getId());
+        float levelMultiplier = calculateLevelMultiplier(masteryLevel);
+        float globalManaRed = getReductionMultiplier(statusData.getGlobalManaReductionPercent());
+
+        return baseTick * levelMultiplier * globalManaRed;
     }
 
     public static int calculateCastTime(AbstractSpell spell, ISpellData spellData, IStatusData statusData) {
@@ -132,40 +248,5 @@ public final class SpellManager {
 
     public static int calculateCooldown(AbstractSpell spell, ISpellData spellData, IStatusData statusData) {
         return computeAll(spell, null, spellData, statusData).cooldown();
-    }
-
-    // --- 内部検索メソッド群 --- (★ここは攻撃魔法専用なのでそのまま)
-    private static BaseAttackPattern findBaseById(AbstractAttackSpell spell, ResourceLocation id) {
-        var basesRaw = spell.getBaseAttacks();
-        if (basesRaw == null) return null;
-        for (Object o : basesRaw) {
-            if (o instanceof BaseAttackPattern b && b.getId().equals(id)) return b;
-        }
-        return null;
-    }
-
-    private static BaseAttackPattern findBaseByIndex(AbstractAttackSpell spell, int idx) {
-        var basesRaw = spell.getBaseAttacks();
-        if (basesRaw == null || basesRaw.isEmpty()) return null;
-        int i = Mth.positiveModulo(idx, basesRaw.size());
-        Object o = basesRaw.get(i);
-        return (o instanceof BaseAttackPattern b) ? b : null;
-    }
-
-    private static ModifiedAttackPattern findModifierById(AbstractAttackSpell spell, ResourceLocation id) {
-        var modsRaw = spell.getModifiedAttacks();
-        if (modsRaw == null) return null;
-        for (Object o : modsRaw) {
-            if (o instanceof ModifiedAttackPattern m && m.getId().equals(id)) return m;
-        }
-        return null;
-    }
-
-    private static float getSpellManaMultiplier(int masteryLevel) {
-        return Math.max(0.5f, 1.0f - masteryLevel * 0.03f);
-    }
-
-    private static float getMageManaMultiplier(int mageLevel) {
-        return Math.max(0.6f, 1.0f - mageLevel * 0.002f);
     }
 }

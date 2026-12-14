@@ -45,7 +45,7 @@ public class FernModel extends GeoModel<FernEntity> {
 
     @Override
     public ResourceLocation getAnimationResource(FernEntity animatable) {
-        return Main.id("animations/mage_animation.json");
+        return Main.id("animations/mage.animation.json");
     }
 
 }

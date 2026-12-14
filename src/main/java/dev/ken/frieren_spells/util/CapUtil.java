@@ -45,14 +45,14 @@ public class CapUtil {
                 .orElse(false);
     }
 
-    public static int getProficiencyLevel(Player player, ResourceLocation spellId) {
+    public static int getSpellLevel(Player player, ResourceLocation spellId) {
         return player.getCapability(SpellProvider.CAP)
-                .map(cap -> cap.getProficiency(spellId))
+                .map(cap -> cap.getSpellLevel(spellId))
                 .orElse(0);
     }
 
-    public static void setProficiencyLevel(Player player, ResourceLocation spellId, int level) {
-        player.getCapability(StatusProvider.CAP).ifPresent(cap -> cap.setSpellProficiency(spellId, level));
+    public static void setSpellLevel(Player player, ResourceLocation spellId, int level) {
+        player.getCapability(StatusProvider.CAP).ifPresent(cap -> cap.setSpellLevel(spellId, level));
     }
     public static boolean isSpellActive(Player player, ResourceLocation spellId) {
         return player.getCapability(SpellProvider.CAP)
@@ -64,18 +64,14 @@ public class CapUtil {
      * 指定したトグル魔法のON/OFF状態をセットする
      */
     public static void setSpellActive(Player player, ResourceLocation spellId, boolean active) {
-        player.getCapability(SpellProvider.CAP).ifPresent(cap -> {
-            cap.setSpellActive(spellId, active);
-        });
+        player.getCapability(SpellProvider.CAP).ifPresent(cap -> cap.setSpellActive(spellId, active));
     }
 
     /**
      * 魔力を消費する
      */
     public static void consumeMana(Player player, float amount) {
-        player.getCapability(StatusProvider.CAP).ifPresent(cap -> {
-            cap.consumeMana(amount);
-        });
+        player.getCapability(StatusProvider.CAP).ifPresent(cap -> cap.consumeMana(amount));
     }
 
     /**
@@ -91,5 +87,26 @@ public class CapUtil {
     public static <T> T getOrNull(Player player, Capability<T> cap) {
         if (player == null) return null;
         return player.getCapability(cap).orElse(null);
+    }
+    /**
+     * 現在アクティブな魔法の数を取得する
+     */
+    public static int getActiveSpellCount(Player player) {
+        return player.getCapability(SpellProvider.CAP)
+                .map(cap -> cap.getActiveSpells().size())
+                .orElse(0);
+    }
+
+    /**
+     * 飛行魔法(自分自身)以外にアクティブな魔法があるか判定する
+     */
+    public static boolean isConcentrating(Player player, ResourceLocation selfId) {
+        return player.getCapability(SpellProvider.CAP)
+                .map(cap -> {
+                    var activeSpells = cap.getActiveSpells();
+                    // アクティブな魔法が2つ以上ある、かつ自分以外のIDが含まれているか
+                    return activeSpells.size() > 1 || (activeSpells.size() == 1 && !activeSpells.contains(selfId));
+                })
+                .orElse(false);
     }
 }

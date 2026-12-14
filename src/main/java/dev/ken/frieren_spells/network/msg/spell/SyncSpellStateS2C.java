@@ -57,11 +57,25 @@ public record SyncSpellStateS2C(
 
     public static void handle(SyncSpellStateS2C msg, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
-            if (msg.casting) ClientSpellState.setCast(msg.castSpell, msg.castTotal, msg.castRemain);
-            else ClientSpellState.clearCast();
+            // --- 詠唱 (Cast) の同期 ---
+            // 詠唱は同時に1つしかできないので、今まで通りの処理でOK
+            if (msg.casting) {
+                ClientSpellState.setCast(msg.castSpell, msg.castTotal, msg.castRemain);
+            } else {
+                ClientSpellState.clearCast();
+            }
 
-            if (msg.cooldown) ClientSpellState.setCooldown(msg.cdSpell, msg.cdTotal, msg.cdRemain);
-            else ClientSpellState.clearCooldown();
+            // --- クールダウン (Cooldown) の同期 ---
+            // cooldown が true の時だけ、指定された魔法(cdSpell)のCDを更新する
+            if (msg.cooldown && msg.cdSpell != null) {
+                if (msg.cdRemain > 0) {
+                    ClientSpellState.setCooldown(msg.cdSpell, msg.cdTotal, msg.cdRemain);
+                } else {
+                    // もしサーバー側から明示的に「CDを0にしてね」と送られてきた時のための処理
+                    ClientSpellState.clearCooldown(msg.cdSpell);
+                }
+            }
+            // ★重要: msg.cooldown が false の時は何もしない！（他の魔法のCDを消さないため）
         });
         ctx.get().setPacketHandled(true);
     }

@@ -14,6 +14,10 @@ public class ModParticles {
             DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, Main.MODID);
     public static final RegistryObject<SimpleParticleType> ZOLTRAAK_TRAIL =
             PARTICLE_TYPES.register("zoltraak_trail", () -> new SimpleParticleType(true));
+    public static final RegistryObject<SimpleParticleType> VOLZANBEL_FLAME =
+            PARTICLE_TYPES.register("volzanbel_flame", () -> new SimpleParticleType(true));
+
+
 
     public static void register(IEventBus bus) {
         PARTICLE_TYPES.register(bus);

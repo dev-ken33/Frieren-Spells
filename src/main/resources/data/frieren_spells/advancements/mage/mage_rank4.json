@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/mage_rank5",
+  "display": {
+    "icon": { "item": "minecraft:iron_ingot" },
+    "title": { "translate": "advancements.frieren_spells.mage.rank4.title", "fallback": "4級魔法使い" },
+    "description": { "translate": "advancements.frieren_spells.mage.rank4.description", "fallback": "メイジレベル15到達。一人前の魔法使いとして認められる。" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

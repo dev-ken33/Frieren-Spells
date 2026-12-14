@@ -17,9 +17,7 @@ public record SyncBurstStateS2C(boolean active) {
     }
 
     public static void handle(SyncBurstStateS2C msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            ClientBurstState.setActive(msg.active());
-        });
+        ctx.get().enqueueWork(() -> ClientBurstState.setActive(msg.active()));
         ctx.get().setPacketHandled(true);
     }
 }

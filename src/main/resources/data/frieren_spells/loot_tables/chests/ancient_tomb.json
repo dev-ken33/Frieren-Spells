@@ -1,0 +1,107 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "comment": "【ハズレ枠】骨や糸（雰囲気作りとして残します）",
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 2,
+        "max": 5
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:bone",
+          "weight": 20,
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 4 } } ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:string",
+          "weight": 20,
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 3 } } ]
+        }
+      ]
+    },
+    {
+      "comment": "【アタリ枠】鉄・金・ダイヤ（500m歩く価値のある報酬に強化！）",
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 2,
+        "max": 4
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_ingot",
+          "weight": 10,
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 5 } } ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:gold_ingot",
+          "weight": 6,
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 4 } } ]
+        },
+        {
+          "comment": "レア枠でダイヤも少し出る",
+          "type": "minecraft:item",
+          "name": "minecraft:diamond",
+          "weight": 2,
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 2 } } ]
+        },
+        {
+          "comment": "ハズレの確率を少し減らしました",
+          "type": "minecraft:empty",
+          "weight": 5
+        }
+      ]
+    },
+    {
+      "comment": "【強化素材】断片: 80%の確率で 2〜5個",
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.8 } ],
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item", "name": "frieren_spells:scrap_of_wisdom",
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 2, "max": 5 } } ]
+        }
+      ]
+    },
+    {
+      "comment": "【強化素材】ページ: 50%の確率で 1〜3個",
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.5 } ],
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item", "name": "frieren_spells:page_of_wisdom",
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 3 } } ]
+        }
+      ]
+    },
+    {
+      "comment": "【強化素材】書: 20%の確率で 1〜2個",
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.2 } ],
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item", "name": "frieren_spells:tome_of_wisdom",
+          "functions": [ { "function": "minecraft:set_count", "count": { "type": "minecraft:uniform", "min": 1, "max": 2 } } ]
+        }
+      ]
+    },
+    {
+      "comment": "【目玉報酬】魔導書: 90%の確率で以下のうちどれか1冊が出る",
+      "conditions": [ { "condition": "minecraft:random_chance", "chance": 0.9 } ],
+      "rolls": 1,
+      "entries": [
+        { "type": "minecraft:item", "name": "frieren_spells:spellbook_zoltraak", "weight": 1 },
+        { "type": "minecraft:item", "name": "frieren_spells:spellbook_volzanbel", "weight": 1 },
+        { "type": "minecraft:item", "name": "frieren_spells:spellbook_juddrazilm", "weight": 1 },
+        { "type": "minecraft:item", "name": "frieren_spells:spellbook_reelseiden", "weight": 1 },
+        { "type": "minecraft:item", "name": "frieren_spells:spellbook_defensive_magic", "weight": 1 },
+        { "type": "minecraft:item", "name": "frieren_spells:spellbook_flight_magic", "weight": 1 }
+      ]
+    }
+  ]
+}

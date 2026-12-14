@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "comment": "民間魔法の抽選（33%で花畑の魔法、66%でハズレ）",
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "frieren_spells:spellbook_flower_field",
+          "weight": 1
+        },
+        {
+          "comment": "何も出ない（ハズレ）",
+          "type": "minecraft:empty",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

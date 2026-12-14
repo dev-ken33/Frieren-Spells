@@ -13,8 +13,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
 
-import java.awt.*;
-
 public class InfoMainScreen extends Screen {
 
     private static final ResourceLocation TEX_MAIN = Main.id("textures/gui/info/info_main.png");
@@ -59,12 +57,29 @@ public class InfoMainScreen extends Screen {
         g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_race", getRaceName()), leftX, infoY + 10, ColorUtil.INFO, true);
         g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_job", getJobName()), leftX, infoY +20, ColorUtil.INFO, true);
         g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_level", getLevel(), getMaxLevel()), leftX, infoY + 30, ColorUtil.INFO, true);
-        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_magic_magic_attack", String.format("%.1f", getMagicAttack())), leftX, infoY + 40, ColorUtil.INFO, true);
-        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_magic_magic_defense", String.format("%.1f", getMagicDefense())), leftX, infoY + 50, ColorUtil.INFO, true);
-        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_magic_magic_regen", String.format("%.1f", getRegen() * 20)), leftX, infoY + 60, ColorUtil.INFO, true);
+        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_magic_magic_attack", getMagicAttackDisplay()), leftX, infoY + 40, ColorUtil.INFO, true);
+        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_magic_magic_defense", getMagicDefenseDisplay()), leftX, infoY + 50, ColorUtil.INFO, true);
+        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_magic_magic_regen", String.format("%.1f", getRegen())), leftX, infoY + 60, ColorUtil.INFO, true);
 
+        // ==========================================
+        // ★ 全体バフ（パーセンテージ）の取得と表示
+        // ==========================================
+        float castRed = ClientStatus.globalCastReductionPercent();
+        float cdRed = ClientStatus.globalCooldownReductionPercent();
+        float manaRed = ClientStatus.globalManaReductionPercent();
+
+        // 0.0の時は "±0.0%"、それ以外は "-X.X%" や "+X.X%" にフォーマット
+        String castStr = castRed == 0.0f ? "±0.0%" : (castRed > 0 ? String.format("-%.1f%%", castRed) : String.format("+%.1f%%", Math.abs(castRed)));
+        String cdStr = cdRed == 0.0f ? "±0.0%" : (cdRed > 0 ? String.format("-%.1f%%", cdRed) : String.format("+%.1f%%", Math.abs(cdRed)));
+        String manaStr = manaRed == 0.0f ? "±0.0%" : (manaRed > 0 ? String.format("-%.1f%%", manaRed) : String.format("+%.1f%%", Math.abs(manaRed)));
+
+        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_cast_reduction", castStr), leftX, infoY + 70, ColorUtil.INFO, true);
+        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_cd_reduction", cdStr), leftX, infoY + 80, ColorUtil.INFO, true);
+        g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_mana_reduction", manaStr), leftX, infoY + 90, ColorUtil.INFO, true);
+
+        // バーの位置
         int barX = x + 15;
-        int barY = y + 155;
+        int barY = y + 165;
         drawBar(g, barX, barY, getProgress());
 
         // --- 右側：魔法詳細 (x+138付近で重なりを回避) ---
@@ -81,27 +96,21 @@ public class InfoMainScreen extends Screen {
         if (player == null) return;
 
         player.getCapability(dev.ken.frieren_spells.api.caps.spell.SpellProvider.CAP).ifPresent(cap -> {
-            // タイトル（翻訳対応）
             g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_equipped_title"), x, y+20,  ColorUtil.GOLD, true);
 
             for (int i = 0; i < 4; i++) {
                 int slotY = y + 45 + (i * 26);
                 ResourceLocation id = cap.getSelectedSpell(i);
-
-                // スロット番号（これは共通なので直書き）
                 String slotPrefix = (i + 1) + ": ";
 
                 if (id != null) {
                     String key = "spell." + id.getNamespace() + "." + id.getPath() + ".name";
-                    int proficiency = cap.getProficiency(id);
+                    int proficiency = cap.getSpellLevel(id);
 
                     g.drawString(this.font, slotPrefix, x, slotY, 0xFFFFFFFF, true);
                     g.drawString(this.font, Component.translatable(key), x + 15, slotY, 0xFF00FFFF, true);
-
-                    // 熟練度（翻訳対応）
-                    g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_proficiency", TextUtil.toRoman(proficiency)), x + 5, slotY + 12, 0xFFFFFFFF, true);
+                    g.drawString(this.font, Component.translatable("screen.frieren_spells.info_main_spell_level", TextUtil.toRoman(proficiency)), x + 5, slotY + 12, 0xFFFFFFFF, true);
                 } else {
-                    // 空きスロット（記号なので直書き）
                     g.drawString(this.font, slotPrefix + "§8----", x, slotY, 0xFFFFFFFF, true);
                 }
             }
@@ -116,21 +125,30 @@ public class InfoMainScreen extends Screen {
             g.blit(TEX_MAIN, x + 1, y + 1, BAR_U, BAR_V, w, BAR_H, TEX_W, TEX_H);
         }
     }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // 背景の描画開始位置 (renderメソッドと同じ計算)
         int x = (this.width - MAIN_W) / 2;
-        int y = (this.height - MAIN_H) / 2 + 20; // +20 をここに入れる
+        int y = (this.height - MAIN_H) / 2 + 20;
 
-        // タブの当たり判定
         InfoTabBar.Tab hit = InfoTabBar.hitWhich(x, y, (int) mouseX, (int) mouseY);
 
         if (hit == InfoTabBar.Tab.ASSIGN) {
-            if (this.minecraft != null) this.minecraft.setScreen(new SpellAssignScreen());
+            if (this.minecraft != null) this.minecraft.setScreen(new SpellAssignmentScreen());
             return true;
         }
 
-        // メイン画面（INFO）タブを自分でクリックした時は何もしない
+        if (hit == InfoTabBar.Tab.STATUS) {
+            if (this.minecraft != null) this.minecraft.setScreen(new StatusAllocationScreen());
+            return true;
+        }
+
+        // ★追加: アビリティツリー画面への遷移
+        if (hit == InfoTabBar.Tab.ABILITY) {
+            if (this.minecraft != null) this.minecraft.setScreen(new AbilityTreeScreen());
+            return true;
+        }
+
         if (hit == InfoTabBar.Tab.INFO) {
             return true;
         }
@@ -141,7 +159,7 @@ public class InfoMainScreen extends Screen {
     // --- 各種ヘルパー ---
     private float getMagicAttack() { return ClientStatus.magicAttack(); }
     private float getMagicDefense() { return ClientStatus.magicDefense(); }
-    private float getRegen() { return ClientStatus.regenPerTick(); }
+    private float getRegen() { return ClientStatus.regenPerSecond(); }
     private int getXpToNext() { return Math.max(0, ClientStatus.nextExp() - ClientStatus.exp()); }
     private String getPlayerName() { var p = Minecraft.getInstance().player; return (p == null) ? "Unknown" : p.getName().getString(); }
     private String getRaceName() { return !ClientStatus.hasChosen() ? "Unchosen" : ClientStatus.race().displayName().getString(); }
@@ -149,6 +167,30 @@ public class InfoMainScreen extends Screen {
     private int getLevel() { return ClientStatus.level(); }
     private int getMaxLevel() { return 100; }
     private float getProgress() { return ClientStatus.xpProgress(); }
+
+    private String getMagicAttackDisplay() {
+        float rawAtk = ClientStatus.magicAttack();
+        float multiplier = Math.min((rawAtk / 100.0f) * 2.0f, 2.0f); // 最大+200% (2.0f)
+        return "+" + Math.round(multiplier * 100) + "%";
+    }
+
+    // ★ 追加：魔法防御力のカット率表示用文字列を生成
+    private String getMagicDefenseDisplay() {
+        int level = ClientStatus.level();
+        float rawDef = ClientStatus.magicDefense(); // 振ったポイント(0〜50)
+
+        float baseCut = 0.0f;
+        if (level > 1 && level <= 50) {
+            baseCut = 0.25f * ((level - 1) / 49.0f);
+        } else if (level > 50) {
+            baseCut = 0.25f + 0.25f * ((level - 50) / 50.0f);
+        }
+
+        float statCut = 0.25f * Math.min(rawDef / 50.0f, 1.0f);
+        float totalCut = Math.min(baseCut + statCut, 0.75f); // 最大75%
+
+        return Math.round(totalCut * 100) + "%";
+    }
 
     @Override public boolean isPauseScreen() { return false; }
 }

@@ -1,0 +1,24 @@
+{
+  "display": {
+    "icon": {
+      "item": "frieren_spells:frieren_staff"
+    },
+    "title": {
+      "translate": "advancements.frieren_spells.mage.root.title",
+      "fallback": "魔法の探求者"
+    },
+    "description": {
+      "translate": "advancements.frieren_spells.mage.root.description",
+      "fallback": "魔法使いとしての人生を選択した"
+    },
+    "background": "minecraft:textures/gui/advancements/backgrounds/end.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

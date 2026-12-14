@@ -1,4 +1,3 @@
-// AssignSpellC2S.java
 package dev.ken.frieren_spells.network.msg.spell;
 
 import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
@@ -8,9 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
 
-import java.util.HashMap;
 import java.util.function.Supplier;
 
 public record AssignSpellC2S(int slot, ResourceLocation idOrNull, boolean isClear, int swapWith) {
@@ -76,23 +73,11 @@ public record AssignSpellC2S(int slot, ResourceLocation idOrNull, boolean isClea
                 }
 
                 // ─────────────
-                // 4) S2C 同期（learned / selected / currentSlot）
+                // 4) S2C 同期
                 // ─────────────
-                var learned = cap.getLearnedSpells();
-                ResourceLocation[] sel = new ResourceLocation[] {
-                        cap.getSelectedSpell(0), cap.getSelectedSpell(1),
-                        cap.getSelectedSpell(2), cap.getSelectedSpell(3)
-                };
-                int cur = cap.getCurrentSlot();
-                var proficiency = new HashMap<ResourceLocation, Integer>();
-                for (ResourceLocation rl : learned) {
-                    proficiency.put(rl, cap.getProficiency(rl));
-                }
-
-                ModNet.CHANNEL.send(
-                        PacketDistributor.PLAYER.with(() -> sp),
-                        new SyncSpellDataS2C(learned, sel, cur,proficiency)
-                );
+                // ★修正: 手動でパケットを組み立てるのではなく、共通メソッドを使用
+                // これにより、民間魔法や補助魔法の選択状態も含めて正しく同期されます
+                ModNet.syncToClient(sp);
             });
         });
         ctx.get().setPacketHandled(true);

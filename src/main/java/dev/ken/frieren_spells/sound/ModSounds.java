@@ -13,6 +13,7 @@ public class ModSounds {
             DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, Main.MODID);
 
     public static final RegistryObject<SoundEvent> ZOLTRAAK = register("zoltraak");
+    public static final RegistryObject<SoundEvent> JUDDRAZILM = register("juddrazilm");
 
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(Main.id(name)));

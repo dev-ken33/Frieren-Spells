@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:mage/mage_rank1",
+  "display": {
+    "icon": { "item": "minecraft:dragon_breath" },
+    "title": { "translate": "advancements.frieren_spells.mage.archmage.title", "fallback": "大魔法使い" },
+    "description": { "translate": "advancements.frieren_spells.mage.archmage.description", "fallback": "メイジレベル100到達。魔法の極み。" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}

@@ -2,68 +2,117 @@ package dev.ken.frieren_spells.event;
 
 import dev.ken.frieren_spells.api.caps.spell.ISpellData;
 import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
+import dev.ken.frieren_spells.api.caps.status.IStatusData;
+import dev.ken.frieren_spells.api.caps.status.StatusProvider;
 import dev.ken.frieren_spells.api.manager.SpellCastController;
-import dev.ken.frieren_spells.api.manager.SpellCooldowns;
+import dev.ken.frieren_spells.api.manager.SpellManager;
 import dev.ken.frieren_spells.api.spell.AbstractSpell;
 import dev.ken.frieren_spells.api.spell.AbstractSupportSpell;
 import dev.ken.frieren_spells.api.spell.SpellRegistry;
 import dev.ken.frieren_spells.common.Main;
+import dev.ken.frieren_spells.network.ModNet;
+import dev.ken.frieren_spells.network.msg.spell.SyncActiveSpellsS2C;
 import dev.ken.frieren_spells.util.CapUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.network.PacketDistributor;
+
+import java.util.ArrayList;
 
 @Mod.EventBusSubscriber(modid = Main.MODID)
 public class SpellTickHandler {
-    private static final SpellCooldowns COOLDOWNS = new SpellCooldowns();
 
+
+    /**
     @SubscribeEvent
     public static void onServerTick(TickEvent.ServerTickEvent e) {
-        // サーバー側のティック終了時に実行
+        // 1. フェーズ確認（ENDで1回だけ実行）
         if (e.phase != TickEvent.Phase.END) return;
 
-        // ログイン中の全プレイヤーに対して処理
+        // 2. ログイン中の全プレイヤーに対して処理
+        if (e.getServer() == null) return;
+
         for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
-            // 1. クールダウンの進行（既存）
-            COOLDOWNS.tick(p);
+            // クールダウンを進行
+            SpellManager.tickCooldowns(p);
 
-            // 2. 攻撃魔法などの詠唱進行（既存）
-            SpellCastController.tick(p, COOLDOWNS);
+            // 魔法詠唱コントローラーの進行
+            SpellCastController.tick(p);
 
-            // 3. ★補助魔法（防御・飛行など）の維持処理を追加★
+            // 補助魔法（防御・飛行など）の維持処理
             tickActiveSupportSpells(p);
         }
     }
 
     /**
-     * 現在ONになっている補助魔法の効果を維持するための処理
+     * 現在オンになっている補助魔法の効果を維持するための処理
      */
+
+    /*
     private static void tickActiveSupportSpells(ServerPlayer p) {
         ISpellData spellData = CapUtil.getOrNull(p, SpellProvider.CAP);
-        if (spellData == null) return;
+        IStatusData statusData = CapUtil.getOrNull(p, StatusProvider.CAP);
+        if (spellData == null || statusData == null) return;
 
-        // 現在アクティブ（ON）になっている魔法IDをループ
-        for (ResourceLocation spellId : spellData.getActiveSpells()) {
+        // 1. 基礎回復量を取得
+        float totalNetRegen = statusData.getRegenPerSecond();
+
+        // 2. 魔力操作のCapability取得
+        var manipCap = CapUtil.getOrNull(p, dev.ken.frieren_spells.api.caps.mana_manipulation.ManaManipulationProvider.CAP);
+        if (manipCap != null) {
+            totalNetRegen -= manipCap.getTotalActiveCostPerSecond();
+        }
+
+        // 3. 発動中のサポート魔法のループ
+        for (ResourceLocation spellId : new ArrayList<>(spellData.getActiveSpells())) {
             AbstractSpell spell = SpellRegistry.get(spellId);
+            if (!(spell instanceof AbstractSupportSpell support)) continue;
 
-            // 補助魔法（AbstractSupportSpell）である場合のみ実行
-            if (spell instanceof AbstractSupportSpell support) {
-                int proficiency = spellData.getProficiency(spellId);
+            int proficiency = spellData.getProficiency(spellId);
+            float manaCostPerSec = SpellManager.calculateTickManaCost(support, p, spellData, statusData);
 
-                // --- 魔法の維持処理（onTickCast）を呼び出す ---
-                // これにより、防御魔法のバリア寿命が毎ティック更新され、消えなくなります。
-                // また、飛行魔法の場合はここで毎ティック「飛行許可フラグ」をセットします。
-                support.onTickCast(p.level(), proficiency, p,false);
+            // ★ マナ切れ判定：次の1ティックでマナが底をつく場合
+            if (statusData.getMana() + (totalNetRegen - manaCostPerSec) / 20.0f < 0) {
 
-                // (オプション) もし毎ティック一定のマナを減らしたい場合は、
-                // ここで IStatusData を取得してマナを減らす処理を追加できます。
+                // ① 魔法を解除
+                spellData.setSpellActive(spellId, false);
+                support.onEndCast(p.level(), proficiency, p);
+
+                // ② ★ 魔力操作も道連れで停止
+                if (manipCap != null) {
+                    // ここで stopAll() や SE再生、メッセージ表示がまとめて行われます
+                    manipCap.handleManaExhaustion(p);
+                }
+
+                // 収支を0（底）に近づけるため、この魔法の消費分は引かずに次の魔法チェックへ
+                continue;
             }
+
+            // 継続して発動可能な場合のみ消費分を減算
+            totalNetRegen -= manaCostPerSec;
+            support.onTickCast(p.level(), proficiency, p, p.isShiftKeyDown());
+        }
+
+        // ★ 追加判定：魔法がなくても「魔力操作」単体でマナが尽きる場合
+        if (statusData.getMana() + (totalNetRegen / 20.0f) < 0) {
+            if (manipCap != null) {
+                manipCap.handleManaExhaustion(p);
+            }
+            totalNetRegen = 0; // マナをこれ以上マイナスにしない
+        }
+
+        // 4. 収支適用
+        statusData.tickNetManaRegen(totalNetRegen);
+
+        // 同期（マナが減っている時や、10ティックごとの定期更新）
+        if (totalNetRegen < 0 || p.tickCount % 10 == 0) {
+            statusData.syncAll(p);
         }
     }
 
-    public static SpellCooldowns cooldowns() {
-        return COOLDOWNS;
-    }
+    */
 }

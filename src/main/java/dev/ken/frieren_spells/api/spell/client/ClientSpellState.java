@@ -1,5 +1,6 @@
 package dev.ken.frieren_spells.api.spell.client;
 
+import dev.ken.frieren_spells.api.spell.SpellRegistry;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
@@ -8,23 +9,23 @@ public final class ClientSpellState {
 
     private static ResourceLocation selectedSpellId;
 
-    // --- 熟練度を保持するキャッシュ ---
-    private static final Map<ResourceLocation, Integer> proficiencyCache = new HashMap<>();
+    // ★変更: proficiencyCache から spellLevelCache へ名前を変更
+    private static final Map<ResourceLocation, Integer> spellLevelCache = new HashMap<>();
 
-    // ★追加: 補助魔法のキーバインド状態を保持するマップ (スロット番号 -> 魔法ID)
+    // 補助魔法のキーバインド状態を保持するマップ (スロット番号 -> 魔法ID)
     private static final Map<Integer, ResourceLocation> boundSupportSpells = new HashMap<>();
 
     private static ResourceLocation castingSpell;
     private static int castTotal;
     private static int castRemain;
 
-    private static ResourceLocation cooldownSpell;
-    private static int cooldownTotal;
-    private static int cooldownRemain;
+    // ==========================================
+    // クールダウンを単一変数からMap管理に変更
+    // ==========================================
+    private static final Map<ResourceLocation, Integer> cooldownTotals = new HashMap<>();
+    private static final Map<ResourceLocation, Integer> cooldownRemains = new HashMap<>();
 
-    // ==========================================
-    // ★追加: オーバーレイのモードとZキー選択状態
-    // ==========================================
+    // オーバーレイのモードとZキー選択状態
     public enum MagicOverlayMode {
         ATTACK, SUPPORT, FOLK;
 
@@ -34,31 +35,25 @@ public final class ClientSpellState {
         }
     }
 
-    // 現在のモード（初期値は攻撃）
     public static MagicOverlayMode currentOverlayMode = MagicOverlayMode.ATTACK;
 
-    // 覚えている補助魔法・民間魔法のリスト（Zキーで切り替えるため）
     private static final List<ResourceLocation> learnedSupportSpells = new ArrayList<>();
     private static final List<ResourceLocation> learnedFolkSpells = new ArrayList<>();
 
-    // 現在選択されているインデックス（Zキーで増える）
     public static int selectedSupportIndex = 0;
     public static int selectedFolkIndex = 0;
 
-    // リストの変更検知用ハッシュ
     private static int lastLearnedHash = -1;
 
     private static final Set<ResourceLocation> activeSupportSpells = new HashSet<>();
 
     private ClientSpellState() {}
 
-    // ---- 追加: オーバーレイ・Zキー選択用メソッド ----
+    // ---- オーバーレイ・Zキー選択用メソッド ----
 
-    /** プレイヤーのデータ(Capability)から全魔法リストを受け取り、補助・民間魔法に振り分ける */
     public static void updateLearnedSpellsFromCap(List<ResourceLocation> learnedSpells) {
         if (learnedSpells == null) return;
 
-        // 魔法の増減がなければ更新しない（毎フレームの負荷軽減）
         int currentHash = learnedSpells.hashCode();
         if (currentHash == lastLearnedHash) return;
 
@@ -66,10 +61,8 @@ public final class ClientSpellState {
         learnedFolkSpells.clear();
 
         for (ResourceLocation id : learnedSpells) {
-            // SpellRegistryから魔法の設計図を取得
             var spell = dev.ken.frieren_spells.api.spell.SpellRegistry.get(id);
 
-            // ★ クラス名はご自身の環境に合わせて適宜修正してください
             if (spell instanceof dev.ken.frieren_spells.api.spell.AbstractSupportSpell) {
                 learnedSupportSpells.add(id);
             } else if (spell instanceof dev.ken.frieren_spells.api.spell.AbstractFolkSpell) {
@@ -79,40 +72,43 @@ public final class ClientSpellState {
 
         lastLearnedHash = currentHash;
 
-        // インデックスのズレを直す
         if (!learnedSupportSpells.isEmpty()) selectedSupportIndex %= learnedSupportSpells.size();
         if (!learnedFolkSpells.isEmpty()) selectedFolkIndex %= learnedFolkSpells.size();
     }
 
-    /** 現在Zキーで選ばれている補助魔法を取得 (PlayerOverlay用) */
     public static ResourceLocation getCurrentSupportSpell() {
         if (learnedSupportSpells.isEmpty()) return null;
         return learnedSupportSpells.get(selectedSupportIndex % learnedSupportSpells.size());
     }
 
-    /** 現在Zキーで選ばれている民間魔法を取得 (PlayerOverlay用) */
     public static ResourceLocation getCurrentFolkSpell() {
         if (learnedFolkSpells.isEmpty()) return null;
         return learnedFolkSpells.get(selectedFolkIndex % learnedFolkSpells.size());
     }
 
-    /** Zキーを押した時に補助魔法を次に進める */
-    public static void cycleSupportSpell() {
+    public static void cycleSupportSpell(boolean forward) {
         if (!learnedSupportSpells.isEmpty()) {
-            selectedSupportIndex = (selectedSupportIndex + 1) % learnedSupportSpells.size();
+            int size = learnedSupportSpells.size();
+            int modifier = forward ? 1 : -1;
+            // (現在値 + 増減値 + リストサイズ) % リストサイズ で負の数を回避
+            selectedSupportIndex = (selectedSupportIndex + modifier + size) % size;
         }
     }
 
-    /** Zキーを押した時に民間魔法を次に進める */
-    public static void cycleFolkSpell() {
+    public static void cycleFolkSpell(boolean forward) {
         if (!learnedFolkSpells.isEmpty()) {
-            selectedFolkIndex = (selectedFolkIndex + 1) % learnedFolkSpells.size();
+            int size = learnedFolkSpells.size();
+            int modifier = forward ? 1 : -1;
+            selectedFolkIndex = (selectedFolkIndex + modifier + size) % size;
         }
     }
 
-    // ---- 追加: 補助魔法のバインド ----
+    // --- 既存のコードとの互換性のために、引数なしも残す場合 (任意) ---
+    public static void cycleSupportSpell() { cycleSupportSpell(true); }
+    public static void cycleFolkSpell() { cycleFolkSpell(true); }
 
-    /** GUI等で特定のキー(スロット)に補助魔法をセットする時に呼ぶ */
+    // ---- 補助魔法のバインド ----
+
     public static void bindSupportSpell(int slotIndex, ResourceLocation spellId) {
         if (spellId == null) {
             boundSupportSpells.remove(slotIndex);
@@ -121,7 +117,6 @@ public final class ClientSpellState {
         }
     }
 
-    /** キーハンドラーが「このキーにセットされてる魔法は何？」と確認する時に呼ぶ */
     public static ResourceLocation getBoundSupportSpell(int slotIndex) {
         return boundSupportSpells.get(slotIndex);
     }
@@ -147,14 +142,14 @@ public final class ClientSpellState {
         return selectedSpellId;
     }
 
-    /** 熟練度をセットする (パケット受信時に使用) */
-    public static void setProficiency(ResourceLocation id, int level) {
-        proficiencyCache.put(id, level);
+    // ★変更: setProficiency から setSpellLevel へ変更
+    public static void setSpellLevel(ResourceLocation id, int level) {
+        spellLevelCache.put(id, level);
     }
 
-    /** 熟練度を取得する (Overlay描画時に使用) */
-    public static int getProficiency(ResourceLocation id) {
-        return proficiencyCache.getOrDefault(id, 0);
+    // ★変更: getProficiency から getSpellLevel へ変更
+    public static int getSpellLevel(ResourceLocation id) {
+        return spellLevelCache.getOrDefault(id, 0);
     }
 
     public static boolean isCasting() {
@@ -162,47 +157,58 @@ public final class ClientSpellState {
     }
 
     public static boolean isCastingOrReady() {
-        return castTotal > 0 && cooldownRemain <= 0;
+        return castTotal > 0 && !isOnCooldown(selectedSpellId);
     }
 
     public static ResourceLocation castingSpell() { return castingSpell; }
     public static int castTotal() { return castTotal; }
     public static int castRemain() { return castRemain; }
 
-    /** 0..1（castTotal==0のときは0） */
     public static float castProgress() {
         if (castTotal <= 0) return 0f;
         return 1f - Math.min(1f, (float) castRemain / (float) castTotal);
     }
 
-    // ---- cooldown ----
+    // ==========================================
+    // ---- cooldown (Map対応に改修) ----
+    // ==========================================
     public static void setCooldown(ResourceLocation spellId, int total, int remain) {
-        cooldownSpell = spellId;
-        cooldownTotal = Math.max(0, total);
-        cooldownRemain = Math.max(0, remain);
+        if (spellId != null) {
+            cooldownTotals.put(spellId, Math.max(0, total));
+            cooldownRemains.put(spellId, Math.max(0, remain));
+        }
     }
 
-    public static void clearCooldown() {
-        cooldownSpell = null;
-        cooldownTotal = 0;
-        cooldownRemain = 0;
+    public static void clearCooldown(ResourceLocation spellId) {
+        cooldownTotals.remove(spellId);
+        cooldownRemains.remove(spellId);
     }
 
-    public static boolean isOnCooldown() {
-        return cooldownSpell != null && cooldownTotal > 0 && cooldownRemain > 0;
+    public static void clearAllCooldowns() {
+        cooldownTotals.clear();
+        cooldownRemains.clear();
     }
 
-    public static ResourceLocation cooldownSpell() { return cooldownSpell; }
-    public static int cooldownTotal() { return cooldownTotal; }
-    public static int cooldownRemain() { return cooldownRemain; }
-
-    /** 0..1（cooldownTotal==0のときは0） */
-    public static float cooldownProgress() {
-        if (cooldownTotal <= 0) return 0f;
-        return 1f - Math.min(1f, (float) cooldownRemain / (float) cooldownTotal);
+    public static boolean isOnCooldown(ResourceLocation spellId) {
+        return cooldownRemains.getOrDefault(spellId, 0) > 0;
     }
 
-    /** サーバーから「いまONになってる魔法一覧」を受け取って更新する */
+    public static int cooldownTotal(ResourceLocation spellId) {
+        return cooldownTotals.getOrDefault(spellId, 0);
+    }
+
+    public static int cooldownRemain(ResourceLocation spellId) {
+        return cooldownRemains.getOrDefault(spellId, 0);
+    }
+
+    public static float cooldownProgress(ResourceLocation spellId) {
+        int total = cooldownTotal(spellId);
+        if (total <= 0) return 0f;
+        int remain = cooldownRemain(spellId);
+        return 1f - Math.min(1f, (float) remain / total);
+    }
+
+    // ---- Active Support Spells ----
     public static void updateActiveSupportSpells(Collection<ResourceLocation> activeSpells) {
         activeSupportSpells.clear();
         if (activeSpells != null) {
@@ -210,24 +216,95 @@ public final class ClientSpellState {
         }
     }
 
-    /** 指定した魔法が現在ONかどうかを判定する */
     public static boolean isSupportSpellActive(ResourceLocation spellId) {
         return activeSupportSpells.contains(spellId);
     }
+    public static Set<ResourceLocation> getActiveSupportSpells() {
+        return activeSupportSpells;
+    }
 
     // ---- tick ----
-    /** クライアントtickごとに呼ぶ：残りtickを減らす */
     public static void clientTick() {
         // ---- cast ----
         if (castRemain > 0) {
             castRemain--;
         }
-        // ---- cooldown ----
-        if (cooldownRemain > 0) {
-            cooldownRemain--;
-            if (cooldownRemain <= 0) {
-                clearCooldown();
+
+        // ---- cooldown (Map全体を回して減らす) ----
+        cooldownRemains.entrySet().removeIf(entry -> {
+            int newVal = entry.getValue() - 1;
+            if (newVal <= 0) {
+                cooldownTotals.remove(entry.getKey());
+                return true; // 0以下になったらMapから削除
             }
+            entry.setValue(newVal);
+            return false;
+        });
+    }
+
+    public static void setCurrentFolkSpell(ResourceLocation spellId) {
+        if (spellId == null) return;
+        int index = learnedFolkSpells.indexOf(spellId);
+        if (index != -1) {
+            selectedFolkIndex = index;
+        } else {
+            learnedFolkSpells.add(spellId);
+            selectedFolkIndex = learnedFolkSpells.size() - 1;
+        }
+    }
+
+    public static void setCurrentSupportSpell(ResourceLocation spellId) {
+        if (spellId == null) return;
+        int index = learnedSupportSpells.indexOf(spellId);
+        if (index != -1) {
+            selectedSupportIndex = index;
+        } else {
+            learnedSupportSpells.add(spellId);
+            selectedSupportIndex = learnedSupportSpells.size() - 1;
+        }
+    }
+
+    public static void setSupportSpellActive(ResourceLocation spellId, boolean active) {
+        if (active) {
+            activeSupportSpells.add(spellId);
+        } else {
+            activeSupportSpells.remove(spellId);
+        }
+    }
+
+    public static void tryCastSupport(ResourceLocation spellId, boolean nextActive) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || spellId == null) return;
+
+        if (!learnedSupportSpells.contains(spellId)) return;
+
+        dev.ken.frieren_spells.network.ModNet.CHANNEL.sendToServer(
+                new dev.ken.frieren_spells.network.msg.spell.SupportSpellStateC2S(
+                        spellId,
+                        nextActive,
+                        mc.player.zza,
+                        mc.player.xxa,
+                        mc.player.yya
+                )
+        );
+
+        setSupportSpellActive(spellId, nextActive);
+    }
+
+    public static void updateOverlayMode(ResourceLocation spellId) {
+        if (spellId == null) {
+            currentOverlayMode = MagicOverlayMode.ATTACK;
+            return;
+        }
+
+        var spell = SpellRegistry.get(spellId);
+
+        if (spell instanceof dev.ken.frieren_spells.api.spell.AbstractAttackSpell) {
+            currentOverlayMode = MagicOverlayMode.ATTACK;
+        } else if (spell instanceof dev.ken.frieren_spells.api.spell.AbstractSupportSpell) {
+            currentOverlayMode = MagicOverlayMode.SUPPORT;
+        } else if (spell instanceof dev.ken.frieren_spells.api.spell.AbstractFolkSpell) {
+            currentOverlayMode = MagicOverlayMode.FOLK;
         }
     }
 }

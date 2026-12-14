@@ -45,6 +45,6 @@ public class FrierenModel extends GeoModel<FrierenEntity> {
 
     @Override
     public ResourceLocation getAnimationResource(FrierenEntity animatable) {
-        return Main.id("animations/mage_animation.json");
+        return Main.id("animations/mage.animation.json");
     }
 }

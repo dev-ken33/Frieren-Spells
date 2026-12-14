@@ -69,4 +69,21 @@ public class ClientManaManipulation {
     public static Set<AbstractManaManipulation> getUnlockedManipulations() {
         return unlockedManipulations;
     }
+
+    public static void setSelected(AbstractManaManipulation selected) {
+        selectedManipulation = selected;
+    }
+
+    // =========================================================
+    // ★ 追加：クライアント側でも1秒間あたりの合計マナ消費量を計算できるようにする
+    // GUIでのステータス表示（「現在のマナ消費量: -15.0/s」など）に便利です！
+    // =========================================================
+    public static float getTotalActiveCostPerSecond() {
+        if (activeManipulations.isEmpty()) return 0.0f;
+        float totalCostPerTick = 0.0f;
+        for (AbstractManaManipulation manip : activeManipulations) {
+            totalCostPerTick += manip.getManaCost(1); // クライアント側でコストを取得
+        }
+        return totalCostPerTick * 20.0f; // 20Tick(1秒)倍にして返す
+    }
 }

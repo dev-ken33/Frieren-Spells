@@ -22,10 +22,11 @@ public class FernRenderer extends GeoEntityRenderer<FernEntity> {
             protected ItemStack getStackForBone(GeoBone bone, FernEntity entity) {
                 String name = bone.getName();
                 if ("Right Hand".equals(name)) {
-                    return animatable.getMainHandItem();
+                    // ★ entity.getMainHandItem() を使ってメインハンドのアイテムを取得
+                    return entity.getMainHandItem();
                 }
                 if ("Left Hand".equals(name)) {
-                    return animatable.getOffhandItem();
+                    return entity.getOffhandItem();
                 }
                 return ItemStack.EMPTY;
             }
@@ -48,13 +49,21 @@ public class FernRenderer extends GeoEntityRenderer<FernEntity> {
                                               float partialTick, int packedLight, int packedOverlay) {
 
                 if ("Right Hand".equals(bone.getName())) {
-                    if (stack.getItem() == ModItems.FRIEREN_STAFF.get()) {
+                    if (stack.getItem() == ModItems.FERN_STAFF.get() || stack.getItem() == ModItems.FRIEREN_STAFF.get()) {
+
+                        // 【位置の微調整】
+                        // 0.15 から 0.05 に下げました。
+                        // これでもまだ高い場合は 0.0 や -0.05 を試してみてください。
+                        pose.translate(0.0, 0.05, -0.1);
+
+                        // 【角度の調整】
                         pose.mulPose(Axis.XP.rotationDegrees(-90));
                     }
-
                 }
+
                 if ("Left Hand".equals(bone.getName())) {
-                    if (stack.getItem() == ModItems.FRIEREN_STAFF.get()) {
+                    if (stack.getItem() == ModItems.FERN_STAFF.get() || stack.getItem() == ModItems.FRIEREN_STAFF.get()) {
+                        pose.translate(0.0, 0.05, -0.1);
                         pose.mulPose(Axis.XP.rotationDegrees(-90));
                     }
                 }
@@ -65,7 +74,5 @@ public class FernRenderer extends GeoEntityRenderer<FernEntity> {
         });
 
         this.shadowRadius = 0.5f;
-
-
     }
 }

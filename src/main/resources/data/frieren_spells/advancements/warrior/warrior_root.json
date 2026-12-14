@@ -1,0 +1,18 @@
+{
+  "display": {
+    "icon": {
+      "item": "minecraft:iron_sword"
+    },
+    "title": {"translate": "advancements.frieren_spells.job_warrior.title", "fallback": "鋼の意志"},
+    "description": {"translate": "advancements.frieren_spells.job_warrior.description", "fallback": "戦士として前線に立つことを決意した"},
+    "background": "minecraft:textures/gui/advancements/backgrounds/nether.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": {
+    "unlocked": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

@@ -26,9 +26,7 @@ public record SyncActiveSlotS2C(int slot) {
             if (player == null) return;
 
             int clamped = Mth.clamp(msg.slot(), 0, 3);
-            player.getCapability(SpellProvider.CAP).ifPresent(data -> {
-                data.setCurrentSlot(clamped);
-            });
+            player.getCapability(SpellProvider.CAP).ifPresent(data -> data.setCurrentSlot(clamped));
         });
         c.setPacketHandled(true);
     }

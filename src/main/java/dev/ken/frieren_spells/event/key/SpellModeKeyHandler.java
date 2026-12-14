@@ -9,7 +9,7 @@ import dev.ken.frieren_spells.network.ModNet;
 import dev.ken.frieren_spells.network.msg.attack_pattern.ChangeAttackPatternC2S;
 import dev.ken.frieren_spells.util.SoundUtil;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -43,19 +43,14 @@ public class SpellModeKeyHandler {
         if (zDown && !wasZDown) {
             SoundUtil.playButtonClick();
 
+
+            boolean isShift = Screen.hasShiftDown();
+            boolean forward = !isShift;
+
             switch (ClientSpellState.currentOverlayMode) {
-                case ATTACK -> {
-                    // 今まで通り、サーバーへ攻撃パターン変更通知を送る
-                    ModNet.CHANNEL.sendToServer(new ChangeAttackPatternC2S());
-                }
-                case SUPPORT -> {
-                    // 補助魔法のリストを次に進める
-                    ClientSpellState.cycleSupportSpell();
-                }
-                case FOLK -> {
-                    // 民間魔法のリストを次に進める
-                    ClientSpellState.cycleFolkSpell();
-                }
+                case ATTACK -> ModNet.CHANNEL.sendToServer(new ChangeAttackPatternC2S(isShift));
+                case SUPPORT -> ClientSpellState.cycleSupportSpell(forward);
+                case FOLK -> ClientSpellState.cycleFolkSpell(forward);
             }
         }
         wasZDown = zDown;

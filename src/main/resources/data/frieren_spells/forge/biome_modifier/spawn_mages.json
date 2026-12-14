@@ -1,0 +1,14 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": [
+    "minecraft:plains",
+    "minecraft:sunflower_plains",
+    "minecraft:meadow",
+    "minecraft:cherry_grove"
+  ],
+  "spawners": [
+    { "type": "frieren_spells:frieren", "weight": 3, "minCount": 1, "maxCount": 1 },
+    { "type": "frieren_spells:fern", "weight": 3, "minCount": 1, "maxCount": 1 },
+    { "type": "frieren_spells:ubel", "weight": 3, "minCount": 1, "maxCount": 1 }
+  ]
+}

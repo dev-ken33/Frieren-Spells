@@ -1,8 +1,9 @@
-// SyncSpellDataS2C.java
 package dev.ken.frieren_spells.network.msg.spell;
 
 import dev.ken.frieren_spells.api.caps.spell.SpellProvider;
-import dev.ken.frieren_spells.client.gui.SpellAssignScreen;
+import dev.ken.frieren_spells.client.gui.SpellAssignmentScreen;
+import dev.ken.frieren_spells.api.spell.client.ClientSpellState;
+import dev.ken.frieren_spells.api.spell.client.ClientAttackPatternState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -13,10 +14,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+// ★修正：引数を proficiency から spellLevels に変更
 public record SyncSpellDataS2C(List<ResourceLocation> learned,
                                ResourceLocation[] selected,
                                int currentSlot,
-                               Map<ResourceLocation, Integer> proficiency) { // ★追加
+                               Map<ResourceLocation, Integer> spellLevels,
+                               Map<ResourceLocation, Integer> attackPatterns,
+                               ResourceLocation currentFolk,
+                               ResourceLocation currentSupport
+) {
 
     public static void encode(SyncSpellDataS2C msg, FriendlyByteBuf buf) {
         buf.writeVarInt(msg.learned.size());
@@ -29,8 +35,16 @@ public record SyncSpellDataS2C(List<ResourceLocation> learned,
         }
         buf.writeVarInt(msg.currentSlot);
 
-        // ★追加: 熟練度マップの書き込み
-        buf.writeMap(msg.proficiency, FriendlyByteBuf::writeResourceLocation, FriendlyByteBuf::writeInt);
+        // ★修正
+        buf.writeMap(msg.spellLevels, FriendlyByteBuf::writeResourceLocation, FriendlyByteBuf::writeInt);
+
+        buf.writeMap(msg.attackPatterns, FriendlyByteBuf::writeResourceLocation, FriendlyByteBuf::writeInt);
+
+        buf.writeBoolean(msg.currentFolk != null);
+        if (msg.currentFolk != null) buf.writeResourceLocation(msg.currentFolk);
+
+        buf.writeBoolean(msg.currentSupport != null);
+        if (msg.currentSupport != null) buf.writeResourceLocation(msg.currentSupport);
     }
 
     public static SyncSpellDataS2C decode(FriendlyByteBuf buf) {
@@ -45,10 +59,15 @@ public record SyncSpellDataS2C(List<ResourceLocation> learned,
         }
         int currentSlot = buf.readVarInt();
 
-        // ★追加: 熟練度マップの読み込み
-        java.util.Map<ResourceLocation, Integer> proficiency = buf.readMap(FriendlyByteBuf::readResourceLocation, FriendlyByteBuf::readInt);
+        // ★修正
+        Map<ResourceLocation, Integer> spellLevels = buf.readMap(FriendlyByteBuf::readResourceLocation, FriendlyByteBuf::readInt);
 
-        return new SyncSpellDataS2C(learned, selected, currentSlot, proficiency);
+        Map<ResourceLocation, Integer> attackPatterns = buf.readMap(FriendlyByteBuf::readResourceLocation, FriendlyByteBuf::readInt);
+
+        ResourceLocation currentFolk = buf.readBoolean() ? buf.readResourceLocation() : null;
+        ResourceLocation currentSupport = buf.readBoolean() ? buf.readResourceLocation() : null;
+
+        return new SyncSpellDataS2C(learned, selected, currentSlot, spellLevels, attackPatterns, currentFolk, currentSupport);
     }
 
     public static void handle(SyncSpellDataS2C msg, Supplier<NetworkEvent.Context> ctx) {
@@ -58,25 +77,33 @@ public record SyncSpellDataS2C(List<ResourceLocation> learned,
             if (p == null) return;
 
             p.getCapability(SpellProvider.CAP).ifPresent(cap -> {
-                // 1. 既存の Capability 更新処理
                 cap.setLearnedSpells(msg.learned);
                 for (int i = 0; i < msg.selected.length; i++) {
                     cap.setSelectedSpell(i, msg.selected[i]);
                 }
                 cap.setCurrentSlot(msg.currentSlot);
-                msg.proficiency.forEach(cap::setProficiency);
 
-                // 2. ★統合キャッシュ (ClientSpellState) を更新★
-                // 現在の選択スロットにある魔法IDをキャッシュにセット
+                // ★修正
+                msg.spellLevels.forEach(cap::setSpellLevel);
+                msg.attackPatterns.forEach(cap::setAttackPatternIndex);
+
+                cap.setCurrentFolkSpell(msg.currentFolk);
+                cap.setCurrentSupportSpell(msg.currentSupport);
+
+                // --- ClientSpellState ---
+                ClientSpellState.updateLearnedSpellsFromCap(msg.learned);
                 if (msg.currentSlot >= 0 && msg.currentSlot < msg.selected.length) {
-                    ResourceLocation currentSpellId = msg.selected[msg.currentSlot];
-                    dev.ken.frieren_spells.api.spell.client.ClientSpellState.setSelectedSpell(currentSpellId);
+                    ClientSpellState.setSelectedSpell(msg.selected[msg.currentSlot]);
                 }
+                if (msg.currentFolk != null) ClientSpellState.setCurrentFolkSpell(msg.currentFolk);
+                if (msg.currentSupport != null) ClientSpellState.setCurrentSupportSpell(msg.currentSupport);
 
-                // 熟練度マップもキャッシュにコピー
-                msg.proficiency.forEach(dev.ken.frieren_spells.api.spell.client.ClientSpellState::setProficiency);
+                // ★修正
+                msg.spellLevels.forEach(ClientSpellState::setSpellLevel);
 
-                if (mc.screen instanceof SpellAssignScreen screen){
+                msg.attackPatterns.forEach(ClientAttackPatternState::set);
+
+                if (mc.screen instanceof SpellAssignmentScreen screen){
                     screen.refresh();
                 }
             });

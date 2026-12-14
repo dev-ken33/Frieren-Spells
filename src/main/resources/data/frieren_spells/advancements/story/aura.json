@@ -1,0 +1,12 @@
+{
+  "parent": "frieren_spells:story/qual",
+  "display": {
+    "icon": { "item": "minecraft:golden_apple" },
+    "title": { "translate": "advancements.frieren_spells.story.aura.title", "fallback": "断頭台のアウラ [WIP]" },
+    "description": { "translate": "advancements.frieren_spells.story.aura.description", "fallback": "服従の天秤を打ち破り、魔族の軍勢を退ける" },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true
+  },
+  "criteria": { "unlocked": { "trigger": "minecraft:impossible" } }
+}
